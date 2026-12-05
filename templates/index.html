@@ -1,26 +1,156 @@
-<!DOCTYPE html>
-<html lang="en">
+{% extends "base.html" %}
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PDFKIT - Simple PDF Tools</title>
-</head>
+{% block title %}PDFKIT — Simple PDF Tools{% endblock %}
 
-<body>
+{% block content %}
 
 
-    {% extends "base.html" %}
+<section class="hero container">
 
-    {% block title %}PDFKIT — Simple PDF Tools{% endblock %}
+    <span class="hero-label">SIMPLE PDF TOOLS</span>
 
-    {% block content %}
+    <h1>
+        Everything you need to
+        <span>work with PDFs.</span>
+    </h1>
 
-    <h1>PDFKIT</h1>
-    <p>Simple PDF tools. All in one place.</p>
+    <p class="hero-description">
+        Simple, reliable tools to merge, split, rotate
+        and convert your documents.
+    </p>
 
-    {% endblock %}
+</section>
 
-</body>
 
-</html>
+
+<section class="tools-section container">
+
+    <div class="section-heading">
+        <div>
+            <h2>Explore our tools</h2>
+            <p>Everything you need, in one place.</p>
+        </div>
+    </div>
+
+
+    <div class="tools-grid">
+
+
+        <a href="{{ url_for('merge') }}" class="tool-card">
+
+            <div class="tool-icon">
+                <img src="{{ url_for('static', filename='images/merge.svg') }}" alt="" aria-hidden="true">
+            </div>
+
+            <div class="tool-info">
+                <h3>Merge PDF</h3>
+                <p>Combine multiple PDFs into one document.</p>
+            </div>
+
+            <span class="tool-arrow">↗</span>
+
+        </a>
+
+
+
+        <a href="{{ url_for('split') }}" class="tool-card">
+
+            <div class="tool-icon">
+                <img src="{{ url_for('static', filename='images/split.svg') }}" alt="" aria-hidden="true">
+            </div>
+
+            <div class="tool-info">
+                <h3>Split PDF</h3>
+                <p>Divide a PDF into separate documents.</p>
+            </div>
+
+            <span class="tool-arrow">↗</span>
+
+        </a>
+
+
+
+        <a href="{{ url_for('rotate') }}" class="tool-card">
+
+            <div class="tool-icon">
+                <img src="{{ url_for('static', filename='images/rotate.svg') }}" alt="" aria-hidden="true">
+            </div>
+
+            <div class="tool-info">
+                <h3>Rotate PDF</h3>
+                <p>Rotate pages to the correct orientation.</p>
+            </div>
+
+            <span class="tool-arrow">↗</span>
+
+        </a>
+
+
+
+        <a href="{{ url_for('extract') }}" class="tool-card">
+
+            <div class="tool-icon">
+                <img src="{{ url_for('static', filename='images/extract.svg') }}" alt="" aria-hidden="true">
+            </div>
+
+            <div class="tool-info">
+                <h3>Extract Pages</h3>
+                <p>Save selected pages as a new PDF.</p>
+            </div>
+
+            <span class="tool-arrow">↗</span>
+
+        </a>
+
+
+        <a href="{{ url_for('image_to_pdf') }}" class="tool-card">
+
+            <div class="tool-icon">
+                <img src="{{ url_for('static', filename='images/image-to-pdf.svg') }}" alt="" aria-hidden="true">
+            </div>
+
+            <div class="tool-info">
+                <h3>Image to PDF</h3>
+                <p>Convert images into a PDF document.</p>
+            </div>
+
+            <span class="tool-arrow">↗</span>
+
+        </a>
+
+    </div>
+
+</section>
+
+<section class="how-it-works container">
+
+    <div class="section-heading">
+        <h2>How it works</h2>
+        <p>Get your PDF tasks done in three simple steps.</p>
+    </div>
+
+    <div class="steps-grid">
+
+        <div class="step-card">
+            <span class="step-number">01</span>
+            <h3>Choose a tool</h3>
+            <p>Select the PDF tool that matches what you need to do.</p>
+        </div>
+
+        <div class="step-card">
+            <span class="step-number">02</span>
+            <h3>Upload your files</h3>
+            <p>Add your PDF documents or images to get started.</p>
+        </div>
+
+        <div class="step-card">
+            <span class="step-number">02</span>
+            <h3>Download your result</h3>
+            <p>Process your files and download your finished document.</p>
+        </div>
+
+    </div>
+
+</section>
+
+{% endblock %}
