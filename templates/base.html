@@ -27,17 +27,36 @@
             </a>
 
             <div class="nav-links">
-                <a href="{{ url_for('home') }}">Home</a>
-                <a href="{{ url_for('merge') }}">Merge</a>
-                <a href="{{ url_for('split') }}">Split</a>
-                <a href="{{ url_for('rotate') }}">Rotate</a>
-                <a href="{{ url_for('extract') }}">Extract</a>
-                <a href="{{ url_for('image_to_pdf') }}">Image to PDF</a>
+
+                <a href="{{ url_for('home') }}" class="{% if request.endpoint == 'home' %}active{% endif %}">
+                    Home
+                </a>
+
+                <a href="{{ url_for('merge') }}" class="{% if request.endpoint == 'merge' %}active{% endif %}">
+                    Merge
+                </a>
+
+                <a href="{{ url_for('split') }}" class="{% if request.endpoint == 'split' %}active{% endif %}">
+                    Split
+                </a>
+
+                <a href="{{ url_for('rotate') }}" class="{% if request.endpoint == 'rotate' %}active{% endif %}">
+                    Rotate
+                </a>
+
+                <a href="{{ url_for('extract') }}" class="{% if request.endpoint == 'extract' %}active{% endif %}">
+                    Extract
+                </a>
+
+                <a href="{{ url_for('image_to_pdf') }}"
+                    class="{% if request.endpoint == 'image_to_pdf' %}active{% endif %}">
+                    Image to PDF
+                </a>
+
             </div>
 
-            <button class="theme-toggle" id="theme-toggle" type="button"
-                aria-label="Toggle color theme">
-                <span id="theme-icon">☀</span>
+            <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle color theme">
+                <img id="theme-icon" src="{{ url_for('static', filename='images/sun.svg') }}" alt="" aria-hidden="true">
             </button>
 
         </nav>
