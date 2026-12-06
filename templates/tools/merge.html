@@ -4,7 +4,69 @@
 
 {% block content %}
 
-    <h1>Merge PDF</h1>
-    <p>Combine multiple PDF files into one document.</p>
+<section class="tool-page container">
+
+    <div class="tool-page-header">
+        <a href="{{ url_for('home') }}" class="back-link">← All tools</a>
+
+        <h1>Merge PDF Files</h1>
+
+        <p>
+            Combine multiple PDF documents into one file.
+            Upload your files, arrange their order and merge them.
+        </p>
+    </div>
+
+    <div class="merge-card">
+
+        <div class="upload-area">
+            <div class="upload-icon">
+                <img src="{{ url_for('static', filename='images/merge.svg') }}" alt="">
+            </div>
+
+            <h2>Select PDF files</h2>
+
+            <p>Choose at least two PDF documents to get started.</p>
+
+            <label for="pdf-files" class="upload-button">
+                Choose PDF files
+            </label>
+
+            <input type="file" id="pdf-files" accept=".pdf,application/pdf" multiple hidden>
+
+            <span class="upload-note">
+                PDF files only · Maximum 50 MB per request
+            </span>
+
+        </div>
+
+        <div class="file-section" id="file-section" hidden>
+
+            <div class="file-section-header">
+                <h3>Selected files</h3>
+                <span class="file-count" id="file-count">0 files</span>
+            </div>
+
+            <div class="file-list" id="file-list">
+                <!-- selected files -->
+            </div>
+
+            <p class="file-list-note">
+                Your PDFs will be merged in the order shown above.
+            </p>
+
+        </div>
+
+        <p class="file-list-note">
+            Your PDFs will be merged in the order shown above.
+        </p>
+
+        <button type="button" class="merge-button" id="merge-button" disabled>
+            Merge PDFs
+        </button>
+
+    </div>
+
+</section>
 
 {% endblock %}

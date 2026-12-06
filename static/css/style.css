@@ -625,6 +625,17 @@ button:focus-visible {
     text-align: center;
 }
 
+.upload-area{
+    transition:
+        border-color 0.2s ease,
+        background 0.2s ease;
+}
+
+.upload-area:hover{
+    border-color: var(--accent);
+    background: rgba(129, 140, 248, 0.035);
+}
+
 .upload-icon {
     width: 52px;
     height: 52px;
@@ -657,6 +668,10 @@ button:focus-visible {
     margin-top: 22px;
     padding: 11px 20px;
 
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
     border-radius: 8px;
     background: var(--accent);
     color: #FFFFFF;
@@ -665,11 +680,16 @@ button:focus-visible {
     font-weight: 600;
     cursor: pointer;
 
-    transition: opacity 0.2s ease;
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.18);
+
+    transition:
+        opacity 0.2s ease,
+        transform 0.2s ease;
 }
 
 .upload-button:hover {
-    opacity: 0.88;
+    opacity: 0.9;
+    transform: translateY(-2px);
 }
 
 .upload-note {
@@ -700,8 +720,9 @@ button:focus-visible {
 }
 
 .merge-button:disabled {
-    opacity: 0.45;
+    opacity: 0.4;
     cursor: not-allowed;
+    box-shadow: none;
 }
 
 .merge-button:not(:disabled):hover {
@@ -722,4 +743,164 @@ button:focus-visible {
         min-height: 270px;
         padding: 25px 14px;
     }
+}
+
+/* Selected PDF file icons */
+
+.file-item-icon {
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+
+    display: grid;
+    place-items: center;
+
+    border: 1px solid var(--border-primary);
+    border-radius: 10px;
+}
+
+.file-item-icon img {
+    width: 21px;
+    height: 21px;
+}
+
+
+/* File action buttons */
+
+.file-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.file-action-button {
+    width: 34px;
+    height: 34px;
+
+    display: grid;
+    place-items: center;
+
+    border: 1px solid var(--border-primary);
+    border-radius: 8px;
+
+    background: transparent;
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        opacity 0.2s ease;
+}
+
+.file-action-button img {
+    width: 16px;
+    height: 16px;
+}
+
+.file-action-button:hover:not(:disabled) {
+    background: rgba(129, 140, 248, 0.10);
+    border-color: var(--accent);
+}
+
+.file-action-button:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+.remove-file-button:hover:not(:disabled) {
+    border-color: #EF4444;
+    background: rgba(239, 68, 68, 0.10);
+}
+
+.file-list{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.file-item {
+    min-width: 0;
+    padding: 13px 14px;
+
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    
+    border: 1px solid var(--border-primary);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.025);
+}
+
+[data-theme="light"] .fileitem {
+    background: rgba(37, 43, 58, 0.025);
+}
+
+.file-item-info{
+    flex: 1;
+    min-width: 0;
+}
+
+.file-item-name{
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.file-item-size{
+    display: block;
+    margin-top: 2px;
+    
+    color: var(--text-secondary);
+    font-size: 11px;
+}
+
+@media (max-width: 480px){
+    .file-item{
+        padding: 11px 9px;
+    }
+
+    .file-item-actions{
+        gap: 3px;
+    }
+
+    .file-action-button{
+        width: 30px;
+        height: 30px;
+    }
+
+    .file-action-button img{
+        width: 14px;
+        height: 14px;
+    }
+}
+
+
+.file-section-header{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.file-section-header h3{
+    color: var(--text-primary);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.file-count{
+    padding: 4px 9px;
+    border: 1px solid var(--border-primary);
+    border-radius: 20px;
+    color: var(--text-secondary);
+    font-size: 11px;
+}
+
+.file-list-note{
+    margin-top: 12px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 1.5;
 }
