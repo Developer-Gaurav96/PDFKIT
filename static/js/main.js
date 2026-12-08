@@ -289,8 +289,6 @@ if (pdfInput && fileList && mergeButton && fileSection && fileCount && uploadAre
 
 }
 
-// Split PDF — file selection and validation
-
 
 // Split PDF
 
@@ -311,15 +309,13 @@ if (
     splitOptions &&
     splitButton &&
     rangeInputSection &&
-    pageRangesInput
+    pageRangesInput &&
+    uploadArea
 ) {
     let selectedSplitFile = null;
 
     // Check the selected PDF
-    splitInput.addEventListener("change", async () => {
-
-        const file = splitInput.files[0];
-
+    async function checkSplitFile(file) {
         if (!file) return;
 
         selectedSplitFile = null;
@@ -344,7 +340,6 @@ if (
             }
 
             selectedSplitFile = file;
-
             splitFileName.textContent = result.filename;
             splitPageCount.textContent = `${result.page_count} pages`;
 
@@ -354,11 +349,68 @@ if (
 
         } catch (error) {
             alert("Unable to read this PDF. Please try again.");
-        }
 
-        splitInput.value = "";
+        } finally {
+            splitInput.value = "";
+        }
+    }
+
+    splitInput.addEventListener("change", () => {
+        checkSplitFile(splitInput.files[0]);
     });
 
+    // Drag and drop support
+    let splitDragCounter = 0;
+
+    uploadArea.addEventListener("dragenter", event => {
+        event.preventDefault();
+
+        if (!Array.from(event.dataTransfer.types).includes("Files")) {
+            return;
+        }
+
+        splitDragCounter++;
+        uploadArea.classList.add("drag-over");
+    });
+
+    uploadArea.addEventListener("dragover", event => {
+        event.preventDefault();
+
+        if (event.dataTransfer.types.includes("Files")) {
+            event.dataTransfer.dropEffect = "copy";
+        }
+    });
+
+    uploadArea.addEventListener("dragleave", event => {
+        event.preventDefault();
+
+        if (!Array.from(event.dataTransfer.types).includes("Files")) {
+            return;
+        }
+
+        splitDragCounter--;
+
+        if (splitDragCounter <= 0) {
+            splitDragCounter = 0;
+            uploadArea.classList.remove("drag-over");
+        }
+    });
+
+    uploadArea.addEventListener("drop", event => {
+        event.preventDefault();
+
+        splitDragCounter = 0;
+        uploadArea.classList.remove("drag-over");
+
+        const files = event.dataTransfer.files;
+
+        if (files.length > 1) {
+            alert("Please drop only one PDF file.");
+            return;
+        }
+
+        checkSplitFile(files[0]);
+    });
 
     // Show or hide the page range input
     const splitModes = document.querySelectorAll(
@@ -371,10 +423,8 @@ if (
         });
     });
 
-
     // Split the PDF and download the ZIP
     splitButton.addEventListener("click", async () => {
-
         if (!selectedSplitFile) return;
 
         const selectedMode = document.querySelector(
@@ -427,5 +477,147 @@ if (
             splitButton.disabled = false;
             splitButton.textContent = "Split PDF";
         }
+    });
+}
+
+
+// Rotate PDF
+
+const rotateInput = document.getElementById("rotate-file");
+const rotateFileInfo = document.getElementById("rotate-file-info");
+const rotateFileName = document.getElementById("rotate-file-name");
+const rotatePageCount = document.getElementById("rotate-page-count");
+const rotateOptions = document.getElementById("rotate-options");
+const rotateButton = document.getElementById("rotate-button");
+const rotateStatus = document.getElementById("rotate-status");
+
+if (
+    rotateInput &&
+    rotateFileInfo &&
+    rotateFileName &&
+    rotatePageCount &&
+    rotateOptions &&
+    rotateButton &&
+    rotateStatus &&
+    uploadArea
+) {
+    let selectedRotateFile = null;
+
+
+    async function checkRotateFile(file) {
+        if (!file) return;
+
+        selectedRotateFile = null;
+        rotateFileInfo.hidden = true;
+        rotateOptions.hidden = true;
+        rotateStatus.textContent = "";
+
+        if (!file.name.toLowerCase().endsWith(".pdf")) {
+            rotateStatus.textContent = "Please select a PDF file.";
+            rotateInput.value = "";
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("file", file);
+
+        rotateStatus.textContent = "Reading PDF...";
+
+        try {
+            const response = await fetch("/rotate", {
+                method: "POST",
+                body: formData
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                rotateStatus.textContent =
+                    result.error || "Unable to read this PDF.";
+                return;
+            }
+
+            selectedRotateFile = file;
+
+            rotateFileName.textContent = result.filename;
+            rotatePageCount.textContent =
+                `${result.page_count} pages`;
+
+            rotateFileInfo.hidden = false;
+            rotateOptions.hidden = false;
+            rotateStatus.textContent = "";
+
+        } catch (error) {
+            rotateStatus.textContent =
+                "Unable to read this PDF. Please try again.";
+
+        } finally {
+            rotateInput.value = "";
+        }
+    }
+
+    
+    uploadArea.addEventListener("click", event => {
+        if (event.target !== rotateInput) {
+            rotateInput.click();
+        }
+    });
+
+    rotateInput.addEventListener("change", () => {
+        checkRotateFile(rotateInput.files[0]);
+    });
+
+    
+    let rotateDragCounter = 0;
+
+    uploadArea.addEventListener("dragenter", event => {
+        event.preventDefault();
+
+        if (!Array.from(event.dataTransfer.types).includes("Files")) {
+            return;
+        }
+
+        rotateDragCounter++;
+        uploadArea.classList.add("drag-over");
+    });
+
+    uploadArea.addEventListener("dragover", event => {
+        event.preventDefault();
+
+        if (event.dataTransfer.types.includes("Files")) {
+            event.dataTransfer.dropEffect = "copy";
+        }
+    });
+
+    uploadArea.addEventListener("dragleave", event => {
+        event.preventDefault();
+
+        if (!Array.from(event.dataTransfer.types).includes("Files")) {
+            return;
+        }
+
+        rotateDragCounter--;
+
+        if (rotateDragCounter <= 0) {
+            rotateDragCounter = 0;
+            uploadArea.classList.remove("drag-over");
+        }
+    });
+
+    uploadArea.addEventListener("drop", event => {
+        event.preventDefault();
+
+        rotateDragCounter = 0;
+        uploadArea.classList.remove("drag-over");
+
+        const files = event.dataTransfer.files;
+
+        if (files.length > 1) {
+            rotateStatus.textContent =
+                "Please drop only one PDF file.";
+            return;
+        }
+
+        checkRotateFile(files[0]);
     });
 }

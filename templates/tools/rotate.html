@@ -1,10 +1,60 @@
 {% extends "base.html" %}
 
-{% block title %}Merge PDF — PDFKIT{% endblock %}
+{% block title %}Rotate PDF — PDFKIT{% endblock %}
 
 {% block content %}
 
-    <h1>Merge PDF</h1>
-    <p>Combine multiple PDF files into one document.</p>
+<section class="tool-page container">
+
+    <div class="tool-page-header">
+
+        <a href="{{ url_for('home') }}" class="back-link">
+            <img src="{{ url_for('static', filename='images/arrow-left.svg') }}" alt="">
+            All tools
+        </a>
+
+        <h1>Rotate PDF Pages</h1>
+
+        <p>
+            Rotate individual pages or your entire PDF document.
+        </p>
+
+    </div>
+
+    <div class="rotate-card">
+        <div class="upload-area" id="rotate-upload-area">
+
+            <input type="file" id="rotate-file" accept=".pdf,application/pdf" hidden>
+
+            <img src="{{ url_for('static', filename='images/file-pdf.svg') }}" alt="" class="upload-icon">
+
+            <h3>Choose a PDF file</h3>
+
+            <p>Drag and drop your PDF here or browse files</p>
+
+        </div>
+
+        <div id="rotate-file-info" hidden>
+            <p id="rotate-file-name"></p>
+            <p id="rotate-page-count"></p>
+        </div>
+
+        <div id="rotate-options" hidden>
+
+            <h3>Select pages to rotate</h3>
+
+            <div id="rotate-page-list"></div>
+
+            <button type="button" id="rotate-button">
+                Rotate PDF            
+            </button>
+
+        </div>
+
+        <p id="rotate-status" role="status"></p>
+
+    </div>
+
+</section>
 
 {% endblock %}
