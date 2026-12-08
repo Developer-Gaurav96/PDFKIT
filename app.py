@@ -4,6 +4,7 @@ from io import BytesIO
 from werkzeug.exceptions import RequestEntityTooLarge
 import zipfile
 from werkzeug.utils import secure_filename
+import json
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024
@@ -256,10 +257,144 @@ def process_split():
         )
 
 
-@app.route("/rotate")
+@app.route("/rotate", methods=["GET", "POST"])
 def rotate():
-    return render_template("tools/rotate.html")
 
+    if request.method == "GET":
+        return render_template("tools/rotate.html")
+
+    uploaded_file = request.files.get("file")
+
+    if not uploaded_file or not uploaded_file.filename:
+        return jsonify({
+            "error": "Please select a PDF file."
+        }), 400
+
+    if not uploaded_file.filename.lower().endswith(".pdf"):
+        return jsonify({
+            "error": "Please upload a valid PDF file."
+        }), 400
+
+    try:
+        reader = PdfReader(uploaded_file)
+
+        if reader.is_encrypted:
+            return jsonify({
+                "error": "Password-protected PDFs are not supported."
+            }), 400
+
+        page_count = len(reader.pages)
+
+        if page_count == 0:
+            return jsonify({
+                "error": "This PDF contains no pages."
+            }), 400
+
+        return jsonify({
+            "filename": uploaded_file.filename,
+            "page_count": page_count
+        })
+
+    except Exception:
+        return jsonify({
+            "error": "Unable to read this PDF. Please upload a valid PDF."
+        }), 400
+
+@app.route("/rotate/process", methods=["POST"])
+def process_rotate():
+
+    uploaded_file = request.files.get("file")
+    rotations_text = request.form.get("rotations", "")
+
+    if not uploaded_file or not uploaded_file.filename:
+        return jsonify({
+            "error": "Please select a PDF file."
+        }), 400
+
+    if not uploaded_file.filename.lower().endswith(".pdf"):
+        return jsonify({
+            "error": "Please upload a valid PDF file."
+        }), 400
+
+    try:
+        reader = PdfReader(uploaded_file)
+
+        if reader.is_encrypted:
+            return jsonify({
+                "error": "Password protected PDFs are not supported."
+            }), 400
+
+        page_count = len(reader.pages)
+
+        if page_count == 0:
+            return jsonify({
+                "error": "This PDF contains no pages."
+            }), 400
+
+    except Exception:
+        return jsonify({
+            "error": "Unable to read this PDF. Please upload a valid PDF."
+        }), 400
+
+    try:
+        rotations = json.loads(rotations_text)
+
+        if not isinstance(rotations, dict) or not rotations:
+            return jsonify({
+                "error": "Please select pages to rotate."
+            }),400
+
+        checked_rotations = {}
+
+        for page_number, angle in rotations.items():
+
+            page_number = int(page_number)
+
+            if page_number < 1 or page_number>page_count:
+                return jsonify({
+                    "error": f"Page {page_number} does not exist in this PDF."
+                }), 400
+
+            if page_number in checked_rotations:
+                return jsonify({"error": "A page was selected more than once."}), 400
+
+            if type(angle) is not int or angle not in (90, 180, 270):
+                return jsonify({"error": "Rotation must be 90, 180, or 270 degrees."}), 400
+
+            checked_rotations[page_number] = angle
+
+    except (ValueError, TypeError, json.JSONDecodeError):
+        return jsonify({
+            "error": "Invalid rotation settings."
+        }), 400
+
+    try:
+        writer = PdfWriter()
+
+        for page in reader.pages:
+            writer.add_page(page)
+
+        for page_number, angle in checked_rotations.items():
+            writer.pages[page_number - 1].rotate(angle)
+
+        output = BytesIO()
+        writer.write(output)
+        output.seek(0)
+
+        safe_name = secure_filename(uploaded_file.filename)
+        base_name = safe_name.rsplit(".", 1)[0] or "document"
+
+        return send_file(
+            output, 
+            mimetype="application/pdf",
+            as_attachment=True,
+            download_name= f"{base_name}_rotated.pdf"
+        )
+
+    except Exception:
+        return jsonify({
+            "error": "Something went wrong while rotating the PDF. Please try again."
+        }), 500
 
 @app.route("/extract")
 def extract():
