@@ -1,6 +1,7 @@
 const themeToggle = document.getElementById("theme-toggle");
 const themeIcon = document.getElementById("theme-icon");
 const savedTheme = localStorage.getItem("pdfkit-theme");
+const uploadArea = document.querySelector(".upload-area");
 
 const systemPrefersLight = window.matchMedia(
     "(prefers-color-scheme: light)"
@@ -36,7 +37,7 @@ const mergeButton = document.getElementById("merge-button");
 const fileSection = document.getElementById("file-section");
 const fileCount = document.getElementById("file-count");
 
-if (pdfInput && fileList && mergeButton && fileSection && fileCount) {
+if (pdfInput && fileList && mergeButton && fileSection && fileCount && uploadArea) {
     let selectedFiles = [];
 
     function formatFileSize(bytes) {
@@ -164,12 +165,8 @@ if (pdfInput && fileList && mergeButton && fileSection && fileCount) {
     }
 
 
-    pdfInput.addEventListener("change", () => {
-
-        const newFiles = Array.from(pdfInput.files);
-
-        newFiles.forEach(file => {
-
+    function addFiles(files) {
+        Array.from(files).forEach(file => {
             const isPDF =
                 file.type === "application/pdf" ||
                 file.name.toLowerCase().endsWith(".pdf");
@@ -184,12 +181,251 @@ if (pdfInput && fileList && mergeButton && fileSection && fileCount) {
             if (isPDF && !alreadySelected) {
                 selectedFiles.push(file);
             }
-
         });
 
         renderFiles();
+    }
 
+
+
+    pdfInput.addEventListener("change", () => {
+        addFiles(pdfInput.files);
         pdfInput.value = "";
+    });
 
+
+
+    let dragCounter = 0;
+
+    uploadArea.addEventListener("dragenter", event => {
+        event.preventDefault();
+
+        if (!Array.from(event.dataTransfer.types).includes("Files")) {
+            return;
+        }
+
+        dragCounter++;
+        uploadArea.classList.add("drag-over");
+    });
+
+    uploadArea.addEventListener("dragover", event => {
+        event.preventDefault();
+
+        if (event.dataTransfer.types.includes("Files")) {
+            event.dataTransfer.dropEffect = "copy";
+        }
+    });
+
+    uploadArea.addEventListener("dragleave", event => {
+        event.preventDefault();
+
+        if (!Array.from(event.dataTransfer.types).includes("Files")) {
+            return;
+        }
+
+        dragCounter--;
+
+        if (dragCounter <= 0) {
+            dragCounter = 0;
+            uploadArea.classList.remove("drag-over");
+        }
+    });
+
+    uploadArea.addEventListener("drop", event => {
+        event.preventDefault();
+
+        dragCounter = 0;
+        uploadArea.classList.remove("drag-over");
+
+        addFiles(event.dataTransfer.files);
+    });
+
+
+
+    renderFiles();
+
+    pdfInput.value = "";
+
+
+
+    mergeButton.addEventListener("click", async () => {
+
+        const formData = new FormData();
+
+        selectedFiles.forEach(file => {
+            formData.append("files", file);
+        });
+
+        try {
+            const response = await fetch("/merge", {
+                method: "POST",
+                body: formData
+            });
+
+            if (!response.ok) {
+                const result = await response.json();
+                alert(result.error || "Something went wrong.");
+                return;
+            }
+
+            const pdfBlob = await response.blob();
+            const downloadUrl = URL.createObjectURL(pdfBlob);
+
+            const downloadLink = document.createElement("a");
+            downloadLink.href = downloadUrl;
+            downloadLink.download = "merged.pdf";
+            downloadLink.click();
+            downloadLink.remove();
+
+            setTimeout(() => {
+                URL.revokeObjectURL(downloadUrl);
+            }, 1000);
+
+        } catch (error) {
+            alert("Unable to merge PDFs. Please try again.");
+        }
+
+    });
+
+}
+
+// Split PDF — file selection and validation
+
+
+// Split PDF
+
+const splitInput = document.getElementById("pdf-file");
+const splitFileInfo = document.getElementById("split-file-info");
+const splitFileName = document.getElementById("split-file-name");
+const splitPageCount = document.getElementById("split-page-count");
+const splitOptions = document.getElementById("split-options");
+const splitButton = document.getElementById("split-button");
+const rangeInputSection = document.getElementById("range-input-section");
+const pageRangesInput = document.getElementById("page-ranges");
+
+if (
+    splitInput &&
+    splitFileInfo &&
+    splitFileName &&
+    splitPageCount &&
+    splitOptions &&
+    splitButton &&
+    rangeInputSection &&
+    pageRangesInput
+) {
+    let selectedSplitFile = null;
+
+    // Check the selected PDF
+    splitInput.addEventListener("change", async () => {
+
+        const file = splitInput.files[0];
+
+        if (!file) return;
+
+        selectedSplitFile = null;
+        splitFileInfo.hidden = true;
+        splitOptions.hidden = true;
+        splitButton.disabled = true;
+
+        const formData = new FormData();
+        formData.append("file", file);
+
+        try {
+            const response = await fetch("/split", {
+                method: "POST",
+                body: formData
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                alert(result.error || "Unable to read this PDF.");
+                return;
+            }
+
+            selectedSplitFile = file;
+
+            splitFileName.textContent = result.filename;
+            splitPageCount.textContent = `${result.page_count} pages`;
+
+            splitFileInfo.hidden = false;
+            splitOptions.hidden = false;
+            splitButton.disabled = false;
+
+        } catch (error) {
+            alert("Unable to read this PDF. Please try again.");
+        }
+
+        splitInput.value = "";
+    });
+
+
+    // Show or hide the page range input
+    const splitModes = document.querySelectorAll(
+        'input[name="split-mode"]'
+    );
+
+    splitModes.forEach(mode => {
+        mode.addEventListener("change", () => {
+            rangeInputSection.hidden = mode.value !== "ranges";
+        });
+    });
+
+
+    // Split the PDF and download the ZIP
+    splitButton.addEventListener("click", async () => {
+
+        if (!selectedSplitFile) return;
+
+        const selectedMode = document.querySelector(
+            'input[name="split-mode"]:checked'
+        );
+
+        if (!selectedMode) {
+            alert("Please select a splitting mode.");
+            return;
+        }
+
+        const formData = new FormData();
+
+        formData.append("file", selectedSplitFile);
+        formData.append("mode", selectedMode.value);
+        formData.append("ranges", pageRangesInput.value);
+
+        splitButton.disabled = true;
+        splitButton.textContent = "Splitting...";
+
+        try {
+            const response = await fetch("/split/process", {
+                method: "POST",
+                body: formData
+            });
+
+            if (!response.ok) {
+                const result = await response.json();
+                alert(result.error || "Unable to split this PDF.");
+                return;
+            }
+
+            const zipBlob = await response.blob();
+            const downloadUrl = URL.createObjectURL(zipBlob);
+
+            const downloadLink = document.createElement("a");
+            downloadLink.href = downloadUrl;
+            downloadLink.download = "split_pdfs.zip";
+            downloadLink.click();
+            downloadLink.remove();
+
+            setTimeout(() => {
+                URL.revokeObjectURL(downloadUrl);
+            }, 1000);
+
+        } catch (error) {
+            alert("Unable to split this PDF. Please try again.");
+
+        } finally {
+            splitButton.disabled = false;
+            splitButton.textContent = "Split PDF";
+        }
     });
 }
