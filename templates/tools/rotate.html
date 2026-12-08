@@ -40,13 +40,24 @@
         </div>
 
         <div id="rotate-options" hidden>
-
             <h3>Select pages to rotate</h3>
+
+            <div class="rotate-all-control">
+                <label for="rotate-all-pages">Rotate all pages</label>
+
+                <select id="rotate-all-pages">
+                    <option value="0">No rotation</option>
+                    <option value="90">90° clockwise</option>
+                    <option value="180">180°</option>
+                    <option value="270">270° clockwise</option>
+                    <option value="custom" disabled>Custom selection</option>
+                </select>
+            </div>
 
             <div id="rotate-page-list"></div>
 
             <button type="button" id="rotate-button">
-                Rotate PDF            
+                Rotate PDF
             </button>
 
         </div>

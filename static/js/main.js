@@ -490,6 +490,8 @@ const rotatePageCount = document.getElementById("rotate-page-count");
 const rotateOptions = document.getElementById("rotate-options");
 const rotateButton = document.getElementById("rotate-button");
 const rotateStatus = document.getElementById("rotate-status");
+const rotatePageList = document.getElementById("rotate-page-list");
+const rotateAllPages = document.getElementById("rotate-all-pages");
 
 if (
     rotateInput &&
@@ -499,10 +501,60 @@ if (
     rotateOptions &&
     rotateButton &&
     rotateStatus &&
+    rotatePageList &&
+    rotateAllPages &&
     uploadArea
 ) {
     let selectedRotateFile = null;
 
+    // Create a rotation selector for each page
+
+    function renderRotatePages(pageCount) {
+        rotatePageList.innerHTML = "";
+        rotateAllPages.value = "0";
+
+        for (let page = 1; page <= pageCount; page++) {
+            const pageItem = document.createElement("div");
+            pageItem.className = "rotate-page-item";
+
+            const pageLabel = document.createElement("label");
+            pageLabel.textContent = `Page ${page}`;
+            pageLabel.setAttribute("for", `rotate-page-${page}`);
+
+            const pageSelect = document.createElement("select");
+            pageSelect.id = `rotate-page-${page}`;
+            pageSelect.className = "rotate-page-select";
+
+            const options = [
+                { value: "0", label: "No rotation" },
+                { value: "90", label: "90° clockwise" },
+                { value: "180", label: "180°" },
+                { value: "270", label: "270° clockwise" }
+            ];
+
+            options.forEach(option => {
+                const optionElement = document.createElement("option");
+                optionElement.value = option.value;
+                optionElement.textContent = option.label;
+                pageSelect.appendChild(optionElement);
+            });
+
+            pageItem.append(pageLabel, pageSelect);
+            pageSelect.addEventListener("change", () => {
+                rotateAllPages.value = "custom";
+            });
+            rotatePageList.appendChild(pageItem);
+        }
+    }
+
+    rotateAllPages.addEventListener("change", () => {
+        const rotation = rotateAllPages.value;
+        const pageSelects = rotatePageList.querySelectorAll("select");
+
+        pageSelects.forEach(pageSelect => {
+            pageSelect.value = rotation;
+        });
+    });
 
     async function checkRotateFile(file) {
         if (!file) return;
@@ -540,6 +592,7 @@ if (
             selectedRotateFile = file;
 
             rotateFileName.textContent = result.filename;
+            renderRotatePages(result.page_count);
             rotatePageCount.textContent =
                 `${result.page_count} pages`;
 
@@ -556,7 +609,7 @@ if (
         }
     }
 
-    
+
     uploadArea.addEventListener("click", event => {
         if (event.target !== rotateInput) {
             rotateInput.click();
@@ -567,7 +620,7 @@ if (
         checkRotateFile(rotateInput.files[0]);
     });
 
-    
+
     let rotateDragCounter = 0;
 
     uploadArea.addEventListener("dragenter", event => {
@@ -619,5 +672,80 @@ if (
         }
 
         checkRotateFile(files[0]);
+    });
+
+    // rotate the pdf
+
+    rotateButton.addEventListener("click", async () => {
+        if (!selectedRotateFile) {
+            rotateStatus.textContent = "Please select a PDF file.";
+            return;
+        }
+
+        const rotations = {};
+        const pageSelects = rotatePageList.querySelectorAll("select");
+
+        pageSelects.forEach((pageSelect, index) => {
+            const angle = Number(pageSelect.value);
+
+            if (angle !== 0) {
+                rotations[index + 1] = angle;
+            }
+        });
+
+        if (Object.keys(rotations).length === 0) {
+            rotateStatus.textContent =
+                "Please select at least one page to rotate.";
+            return;
+        }
+
+        const formData = new FormData();
+
+        formData.append("file", selectedRotateFile);
+        formData.append("rotations", JSON.stringify(rotations));
+
+        rotateButton.disabled = true;
+        rotateButton.textContent = "Rotating...";
+        rotateStatus.textContent = "Rotating your PDF...";
+
+        try {
+            const response = await fetch("/rotate/process", {
+                method: "POST",
+                body: formData
+            });
+
+            if (!response.ok) {
+                const result = await response.json();
+                rotateStatus.textContent =
+                    result.error || "Unable to rotate this PDF.";
+                return;
+            }
+
+            const pdfBlob = await response.blob();
+            const downloadUrl = URL.createObjectURL(pdfBlob);
+
+            const downloadLink = document.createElement("a");
+            downloadLink.href = downloadUrl;
+            downloadLink.download =
+                selectedRotateFile.name.replace(/\.pdf$/i, "") +
+                "_rotated.pdf";
+
+            document.body.appendChild(downloadLink);
+            downloadLink.click();
+            downloadLink.remove();
+
+            setTimeout(() => {
+                URL.revokeObjectURL(downloadUrl);
+            }, 1000);
+
+            rotateStatus.textContent = "PDF rotated successfully.";
+
+        } catch (error) {
+            rotateStatus.textContent =
+                "Something went wrong. Please try again.";
+        } finally {
+            rotateButton.disabled = false;
+            rotateButton.textContent = "Rotate PDF";
+        }
     });
 }
