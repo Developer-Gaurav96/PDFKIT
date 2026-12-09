@@ -1159,11 +1159,15 @@ button:focus-visible {
     font-size: 13px;
 }
 
+/* Extract PDF */
+
 #extract-file-info {
-    margin-top: 26px;
+    margin-top: 20px;
     padding: 16px;
+
     border: 1px solid var(--border-primary);
-    border-radius: 16px;
+    border-radius: 10px;
+
     background: var(--bg-subtle);
 }
 
@@ -1186,7 +1190,8 @@ button:focus-visible {
 
 #extract-options h3 {
     margin-bottom: 16px;
-    color: var(--bg-primary);
+
+    color: var(--text-primary);
     font-size: 16px;
     font-weight: 600;
 }
@@ -1194,6 +1199,7 @@ button:focus-visible {
 #extract-options label {
     display: block;
     margin-bottom: 8px;
+
     color: var(--text-primary);
     font-size: 13px;
     font-weight: 500;
@@ -1202,53 +1208,67 @@ button:focus-visible {
 #extract-pages {
     width: 100%;
     padding: 12px 14px;
+
     border: 1px solid var(--border-primary);
     border-radius: 8px;
+
     background: var(--bg-primary);
     color: var(--text-primary);
+
     font-family: var(--font-primary);
     font-size: 13px;
+
     outline: none;
     transition: border-color 0.2s ease;
 }
 
-
-#extract-pages:focus{
+#extract-pages:focus {
     border-color: var(--accent);
 }
 
-.extract-options > p{
+#extract-options > p {
     margin-top: 8px;
+
     color: var(--text-secondary);
     font-size: 12px;
     line-height: 1.6;
 }
 
-#extract-button{
+#extract-button {
     width: 100%;
     margin-top: 22px;
     padding: 13px;
-    border: 0;
+
+    border: none;
     border-radius: 8px;
+
     background: var(--accent);
     color: #FFFFFF;
+
     font-size: 14px;
     font-weight: 600;
+
     cursor: pointer;
     transition: opacity 0.2s ease;
 }
 
-#extract-button:hover{
+#extract-button:hover:not(:disabled) {
     opacity: 0.88;
 }
 
-#extract-button:disabled{
+#extract-button:disabled {
     opacity: 0.4;
     cursor: not-allowed;
 }
 
 #extract-status {
     margin-top: 14px;
+
     color: var(--text-secondary);
     font-size: 13px;
+}
+
+.upload-area:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
 }
