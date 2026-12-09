@@ -1,10 +1,65 @@
+
 {% extends "base.html" %}
 
-{% block title %}Merge PDF — PDFKIT{% endblock %}
+{% block title %}Image to PDF — PDFKIT{% endblock %}
 
 {% block content %}
 
-    <h1>Merge PDF</h1>
-    <p>Combine multiple PDF files into one document.</p>
+<section class="tool-page container">
+
+    <div class="tool-page-header">
+        <a href="{{ url_for('home') }}" class="back-link">
+            <img src="{{ url_for('static', filename='images/arrow-left.svg') }}" alt="">
+            All tools
+        </a>
+
+        <h1>Convert Images to PDF</h1>
+
+        <p>
+            Convert multiple JPG and PNG images to a single PDF document.
+        </p>
+    </div>
+
+    <div class="image-to-pdf-card">
+
+        <label class="upload-area" for="image-files">
+
+            <div class="upload-icon-box">
+                <img
+                    src="{{ url_for('static', filename='images/image-to-pdf.svg') }}"
+                    alt=""
+                    class="upload-icon"
+                >
+            </div>
+
+            <h2>Select Images</h2>
+
+            <p>Drag and drop your images here, or click to browse.</p>
+
+            <span class="upload-button">Choose Images</span>
+
+            <span class="upload-hint">JPG and PNG files are supported</span>
+
+            <input
+                type="file"
+                id="image-files"
+                accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                multiple
+                hidden
+            >
+
+        </label>
+
+        <div id="image-file-list" hidden></div>
+
+        <button id="convert-button" class="primary-button" disabled>
+            Convert to PDF
+        </button>
+
+        <p id="image-status" aria-live="polite"></p>
+
+    </div>
+
+</section>
 
 {% endblock %}

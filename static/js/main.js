@@ -948,3 +948,265 @@ if (
     });
 }
 
+
+// Image to PDF
+
+const imageInput = document.getElementById("image-files");
+const imageFileList = document.getElementById("image-file-list");
+const convertButton = document.getElementById("convert-button");
+const imageStatus = document.getElementById("image-status");
+
+if (imageInput && imageFileList && convertButton && imageStatus && uploadArea) {
+
+    let selectedImages = [];
+
+    function formatImageSize(bytes) {
+        if (bytes < 1024 * 1024) {
+            return (bytes / 1024).toFixed(1) + " KB";
+        }
+
+        return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+    }
+
+    // Display selected images
+    function renderImages() {
+        imageFileList.innerHTML = "";
+
+        selectedImages.forEach((file, index) => {
+
+            const fileItem = document.createElement("div");
+            fileItem.className = "file-item";
+
+            const fileIcon = document.createElement("div");
+            fileIcon.className = "file-item-icon";
+
+            const iconImage = document.createElement("img");
+            iconImage.src = "/static/images/image-to-pdf.svg";
+            iconImage.alt = "";
+
+            fileIcon.appendChild(iconImage);
+
+            const fileInfo = document.createElement("div");
+            fileInfo.className = "file-item-info";
+
+            const fileName = document.createElement("p");
+            fileName.className = "file-item-name";
+            fileName.textContent = file.name;
+
+            const fileSize = document.createElement("span");
+            fileSize.className = "file-item-size";
+            fileSize.textContent = formatImageSize(file.size);
+
+            fileInfo.append(fileName, fileSize);
+
+            const fileActions = document.createElement("div");
+            fileActions.className = "file-item-actions";
+
+            // Move image up
+            const moveUp = document.createElement("button");
+            moveUp.type = "button";
+            moveUp.className = "file-action-button";
+            moveUp.disabled = index === 0;
+            moveUp.setAttribute("aria-label", "Move image up");
+
+            const upIcon = document.createElement("img");
+            upIcon.src = "/static/images/arrow-up.svg";
+            upIcon.alt = "";
+
+            moveUp.appendChild(upIcon);
+
+            moveUp.addEventListener("click", () => {
+                [selectedImages[index - 1], selectedImages[index]] =
+                    [selectedImages[index], selectedImages[index - 1]];
+
+                renderImages();
+            });
+
+            // Move image down
+            const moveDown = document.createElement("button");
+            moveDown.type = "button";
+            moveDown.className = "file-action-button";
+            moveDown.disabled = index === selectedImages.length - 1;
+            moveDown.setAttribute("aria-label", "Move image down");
+
+            const downIcon = document.createElement("img");
+            downIcon.src = "/static/images/arrow-down.svg";
+            downIcon.alt = "";
+
+            moveDown.appendChild(downIcon);
+
+            moveDown.addEventListener("click", () => {
+                [selectedImages[index], selectedImages[index + 1]] =
+                    [selectedImages[index + 1], selectedImages[index]];
+
+                renderImages();
+            });
+
+            // Remove image
+            const removeButton = document.createElement("button");
+            removeButton.type = "button";
+            removeButton.className = "file-action-button remove-file-button";
+            removeButton.setAttribute("aria-label", "Remove image");
+
+            const removeIcon = document.createElement("img");
+            removeIcon.src = "/static/images/trash.svg";
+            removeIcon.alt = "";
+
+            removeButton.appendChild(removeIcon);
+
+            removeButton.addEventListener("click", () => {
+                selectedImages.splice(index, 1);
+                renderImages();
+            });
+
+            fileActions.append(moveUp, moveDown, removeButton);
+            fileItem.append(fileIcon, fileInfo, fileActions);
+
+            imageFileList.appendChild(fileItem);
+        });
+
+        imageFileList.hidden = selectedImages.length === 0;
+        convertButton.disabled = selectedImages.length === 0;
+    }
+
+    // Add selected images
+    function addImages(files) {
+        let invalidFiles = false;
+
+        Array.from(files).forEach(file => {
+
+            const isImage = /\.(jpg|jpeg|png)$/i.test(file.name);
+
+            const alreadySelected = selectedImages.some(
+                selectedFile =>
+                    selectedFile.name === file.name &&
+                    selectedFile.size === file.size &&
+                    selectedFile.lastModified === file.lastModified
+            );
+
+            if (isImage && !alreadySelected) {
+                selectedImages.push(file);
+            } else if (!isImage) {
+                invalidFiles = true;
+            }
+        });
+
+        imageStatus.textContent = invalidFiles
+            ? "Only JPG and PNG images are supported."
+            : "";
+
+        renderImages();
+    }
+
+    // File picker
+    imageInput.addEventListener("change", () => {
+        addImages(imageInput.files);
+        imageInput.value = "";
+    });
+
+    // Drag and drop
+    let imageDragCounter = 0;
+
+    uploadArea.addEventListener("dragenter", event => {
+        event.preventDefault();
+
+        if (!Array.from(event.dataTransfer.types).includes("Files")) {
+            return;
+        }
+
+        imageDragCounter++;
+        uploadArea.classList.add("drag-over");
+    });
+
+    uploadArea.addEventListener("dragover", event => {
+        event.preventDefault();
+
+        if (event.dataTransfer.types.includes("Files")) {
+            event.dataTransfer.dropEffect = "copy";
+        }
+    });
+
+    uploadArea.addEventListener("dragleave", event => {
+        event.preventDefault();
+
+        if (!Array.from(event.dataTransfer.types).includes("Files")) {
+            return;
+        }
+
+        imageDragCounter--;
+
+        if (imageDragCounter <= 0) {
+            imageDragCounter = 0;
+            uploadArea.classList.remove("drag-over");
+        }
+    });
+
+    uploadArea.addEventListener("drop", event => {
+        event.preventDefault();
+
+        imageDragCounter = 0;
+        uploadArea.classList.remove("drag-over");
+
+        addImages(event.dataTransfer.files);
+    });
+
+    renderImages();
+
+    convertButton.addEventListener("click", async () => {
+        
+        if(selectedImages.length === 0){
+            imageStatus.textContent = "Please select at least one image.";
+            return;
+        }
+
+        const formData = new FormData();
+
+        selectedImages.forEach(file => {
+            formData.append("files", file);
+        });
+
+        convertButton.disabled = true;
+        convertButton.textContent = "Converting...";
+        imageStatus.textContent = "Converting your images...";
+
+        try{
+            const response = await fetch("/image-to-pdf/process", {
+                method: "POST",
+                body: formData
+            });
+
+            if (!response.ok){
+                const result = await response.json();
+
+                imageStatus.textContent = 
+                    result.error || "Unable to convert these images.";
+                return;
+            }
+
+            const pdfBlob = await response.blob();
+            const downloadUrl = URL.createObjectURL(pdfBlob);
+
+            const downloadLink = document.createElement("a");
+            downloadLink.href = downloadUrl;
+            downloadLink.download = "converted_images.pdf";
+
+            document.body.appendChild(downloadLink);
+            downloadLink.click();
+            downloadLink.remove();
+
+            setTimeout(() => {
+                URL.revokeObjectURL(downloadUrl);
+            }, 1000);
+
+            imageStatus.textContent = "PDF created successfully.";
+
+        } catch (error) {
+            imageStatus.textContent = 
+                "Unable to convert images. Please try again.";
+        } finally {
+            convertButton.disabled = selectedImages.length === 0;
+            convertButton.textContent = "Convert to PDF";
+        }
+
+    });
+}
