@@ -5,6 +5,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 import zipfile
 from werkzeug.utils import secure_filename
 import json
+from PIL import Image
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024
@@ -551,6 +552,69 @@ def process_extract():
 @app.route("/image-to-pdf")
 def image_to_pdf():
     return render_template("tools/image-to-pdf.html")
+
+@app.route("/image-to-pdf/process", methods=["POST"])
+def process_image_to_pdf():
+
+    uploaded_files = request.files.getlist("files")
+    
+    if not uploaded_files or not uploaded_files[0].filename:
+        return jsonify({
+            "error": "Please select at least one image."
+        }), 400
+
+    images = []
+
+    try: 
+        for file in uploaded_files:
+
+            if not file.filename:
+                return jsonify({
+                    "error": "One or more files are missing a filename"
+                }), 400
+
+            if not file.filename.lower().endswith((".jpg", ".jpeg", ".png")):
+                return jsonify({
+                    "error": f"{file.filename} is not a supported image."
+                }), 400
+
+            with Image.open(file) as image:
+
+                if image.format not in ("JPEG", "PNG"):
+                    return jsonify({
+                        "error": f"{file.filename} is not a valid JPG or PNG image."
+                    }), 400
+
+                image.load()
+                images.append(image.convert("RGB"))
+
+        output = BytesIO()
+
+        images[0].save(
+            output,
+            format="PDF",
+            save_all=True,
+            append_images=images[1:]
+        )
+
+        output.seek(0)
+
+        return send_file(
+            output, 
+            mimetype="application/pdf",
+            as_attachment=True,
+            download_name="converted_images.pdf"
+        )
+
+    except Exception:
+        return jsonify({
+            "error": "Unable to convert these images. Please check your files and try again."
+        }), 400
+
+    finally:
+        for image in images:
+            image.close()
+
 
 
 if __name__ == "__main__":
