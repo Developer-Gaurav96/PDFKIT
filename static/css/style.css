@@ -1027,6 +1027,92 @@ button:focus-visible {
     gap: 10px;
 }
 
+
+/* Rotate page controls */
+
+.rotate-all-control {
+    margin-bottom: 18px;
+    padding: 15px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+
+    border: 1px solid var(--border-primary);
+    border-radius: 10px;
+
+    background: var(--bg-subtle);
+}
+
+.rotate-all-control label,
+.rotate-page-item label {
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.rotate-all-control select,
+.rotate-page-select {
+    min-width: 0;
+    padding: 10px 12px;
+
+    border: 1px solid var(--border-primary);
+    border-radius: 8px;
+
+    background: var(--bg-primary);
+    color: var(--text-primary);
+
+    font-family: var(--font-primary);
+    font-size: 12px;
+
+    cursor: pointer;
+    outline: none;
+
+    transition: border-color 0.2s ease;
+}
+
+.rotate-all-control select {
+    width: 190px;
+}
+
+.rotate-page-item {
+    padding: 13px 15px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+
+    border: 1px solid var(--border-primary);
+    border-radius: 10px;
+
+    background: var(--bg-subtle);
+}
+
+.rotate-page-select {
+    width: 190px;
+}
+
+.rotate-all-control select:focus,
+.rotate-page-select:focus {
+    border-color: var(--accent);
+}
+
+@media (max-width: 480px) {
+
+    .rotate-all-control,
+    .rotate-page-item {
+        gap: 10px;
+    }
+
+    .rotate-all-control select,
+    .rotate-page-select {
+        width: 55%;
+    }
+}
+
+
 #rotate-button {
     width: 100%;
     margin-top: 22px;
