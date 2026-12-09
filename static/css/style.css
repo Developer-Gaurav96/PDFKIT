@@ -607,7 +607,8 @@
     .merge-card,
     .split-card,
     .rotate-card,
-    .extract-card {
+    .extract-card,
+    .image-to-pdf-card { 
         padding: 28px;
         background: transparent;
     }
@@ -750,7 +751,8 @@
         .merge-card,
         .split-card,
         .rotate-card,
-        .extract-card {
+        .extract-card,
+        .image-to-pdf-card {
             padding: 16px 0;
         }
 
@@ -1249,3 +1251,59 @@
         outline: 2px solid var(--accent);
         outline-offset: 4px;
     }
+
+/* Image to PDF */
+
+#image-file-list{
+    margin-top: 20px;
+    flex-direction: column;
+    gap: 10px;
+}
+
+#image-file-list:not([hidden]){
+    display: flex;
+}   
+
+#image-file-list[hidden]{
+    display: none;
+}
+
+.upload-hint{
+    margin-top: 15px;
+    color: var(--text-secondary);
+    font-size: 11px;
+}
+
+#convert-button {
+    width: 100%;
+    margin-top: 22px;
+    padding: 13px;
+
+    border: none;
+    border-radius: 8px;
+
+    background: var(--accent);
+    color: #FFFFFF;
+
+    font-size: 14px;
+    font-weight: 600;
+
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+}
+
+#convert-button:hover:not(:disabled){
+    opacity: 0.88;
+}
+
+#convert-button:disabled{
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+#image-status{
+    margin-top: 14px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.5;
+}
