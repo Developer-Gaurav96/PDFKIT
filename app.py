@@ -396,10 +396,157 @@ def process_rotate():
             "error": "Something went wrong while rotating the PDF. Please try again."
         }), 500
 
-@app.route("/extract")
+@app.route("/extract", methods=["GET", "POST"])
 def extract():
-    return render_template("tools/extract.html")
 
+    if request.method == "GET":
+        return render_template("tools/extract.html")
+
+    uploaded_file = request.files.get("file")
+
+    if not uploaded_file or not uploaded_file.filename:
+        return jsonify({
+            "error": "Please select a PDF file."
+        }), 400
+
+    if not uploaded_file.filename.lower().endswith(".pdf"): 
+        return jsonify({
+            "error": "Please upload a valid PDF file."
+        }), 400
+
+    try: 
+        reader = PdfReader(uploaded_file)
+
+        if reader.is_encrypted:
+            return jsonify({
+                "error": "Password-protected PDFs are not supported."
+            }), 400 
+
+        page_count = len(reader.pages)
+
+        if page_count == 0:
+            return jsonify({
+                "error": "This PDF contains no pages."
+            }), 400
+
+        return jsonify({
+            "filename": uploaded_file.filename,
+            "page_count": page_count
+        })
+
+    except Exception:
+        return jsonify({
+            "error": "Unable to read this PDF. Please upload a valid PDF."
+        }), 400
+
+@app.route("/extract/process", methods=["POST"])
+def process_extract():
+
+    uploaded_file = request.files.get("file")
+    page_selection = request.form.get("pages", "")
+
+    if not uploaded_file or not uploaded_file.filename:
+        return jsonify({
+            "error": "Please select a PDF file."
+        }), 400
+
+    if not uploaded_file.filename.lower().endswith(".pdf"):
+        return jsonify({
+            "error": "Please upload a valid PDF file."
+        }), 400
+
+    try: 
+        reader = PdfReader(uploaded_file)
+
+        if reader.is_encrypted:
+            return jsonify({
+                "error": "Password-protected PDFs are not supported."
+            }), 400
+
+        page_count = len(reader.pages)
+
+        if page_count == 0:
+            return jsonify({
+                "error": "This PDF contains no pages."
+            }), 400
+
+    except Exception:
+        return jsonify({
+            "error": "Unable to read this PDF. Please upload a valid PDF."
+        }), 400
+
+    if not page_selection.strip():
+        return jsonify({
+            "error": "Please select at least one page."
+        }), 400
+
+    selected_pages = []
+
+    try: 
+        for part in page_selection.split(","):
+
+            part = part.strip()
+
+            if "-" in part:
+                page_parts = part.split("-")
+
+                if len(page_parts) != 2:
+                    return jsonify({
+                        "error": "Invalid PDF range. Example: 1, 2, 5-7"
+                    }), 400
+
+                start = int(page_parts[0].strip())
+                end = int(page_parts[1].strip())
+
+            else:
+                start = int(part)
+                end = start
+
+            if start < 1 or end < start or end > page_count:
+                return jsonify({
+                    "error": f"Invalid page selection: {part}. This PDF has {page_count} pages."
+                }), 400
+
+            for page in range(start, end + 1):
+
+                if page in  selected_pages:
+                    return jsonify({
+                        "error": "A page must not be selected more than once"
+                    }), 400
+
+                selected_pages.append(page)
+
+
+    except ValueError:
+        return jsonify({
+            "error": "Please enter valid page numbers"
+        }), 400
+
+
+    try:
+        writer = PdfWriter()
+
+        for page in selected_pages:
+            writer.add_page(reader.pages[page-1])
+
+        output = BytesIO()
+        writer.write(output)
+        output.seek(0)
+
+        safe_name = secure_filename(uploaded_file.filename)
+        base_name = safe_name.rsplit(".", 1)[0] or "document"
+
+        return send_file(
+            output,
+            mimetype="application/pdf",
+            as_attachment=True,
+            download_name=f"{base_name}_extracted.pdf"
+        )
+
+    except Exception:
+        return jsonify({
+            "error": "Something went wrong while extracting pages. Please try again."
+        }), 500
 
 @app.route("/image-to-pdf")
 def image_to_pdf():
