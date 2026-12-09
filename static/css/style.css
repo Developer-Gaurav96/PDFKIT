@@ -602,7 +602,14 @@ button:focus-visible {
     line-height: 1.7;
 }
 
-.merge-card,
+
+
+
+
+
+
+
+
 .split-card {
     padding: 28px;
     border: 1px solid var(--border-primary);
@@ -731,9 +738,17 @@ button:focus-visible {
         padding-bottom: 65px;
     }
 
-    .merge-card,
+    
+    
+
+
+
+
+
+
     .split-card,
-    .rotate-card {
+    .rotate-card,
+    .extract-card {
         padding: 16px;
     }
 
@@ -965,12 +980,11 @@ button:focus-visible {
     opacity: 0.75;
 }
 
-.rotate-card {
+.rotate-card,
+.extract-card {
     padding: 28px;
-
     border: 1px solid var(--border-primary);
     border-radius: 14px;
-
     background-color: var(--bg-card);
 }
 
@@ -1140,6 +1154,100 @@ button:focus-visible {
 }
 
 #rotate-status {
+    margin-top: 14px;
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+#extract-file-info {
+    margin-top: 26px;
+    padding: 16px;
+    border: 1px solid var(--border-primary);
+    border-radius: 16px;
+    background: var(--bg-subtle);
+}
+
+#extract-file-name {
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+#extract-page-count {
+    margin-top: 4px;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+#extract-options {
+    margin-top: 28px;
+}
+
+#extract-options h3 {
+    margin-bottom: 16px;
+    color: var(--bg-primary);
+    font-size: 16px;
+    font-weight: 600;
+}
+
+#extract-options label {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+#extract-pages {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--border-primary);
+    border-radius: 8px;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: var(--font-primary);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s ease;
+}
+
+
+#extract-pages:focus{
+    border-color: var(--accent);
+}
+
+.extract-options > p{
+    margin-top: 8px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+#extract-button{
+    width: 100%;
+    margin-top: 22px;
+    padding: 13px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #FFFFFF;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+}
+
+#extract-button:hover{
+    opacity: 0.88;
+}
+
+#extract-button:disabled{
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+#extract-status {
     margin-top: 14px;
     color: var(--text-secondary);
     font-size: 13px;

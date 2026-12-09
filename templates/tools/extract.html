@@ -1,10 +1,80 @@
 {% extends "base.html" %}
 
-{% block title %}Merge PDF — PDFKIT{% endblock %}
+{% block title %}Extract Pages — PDFKIT{% endblock %}
 
 {% block content %}
 
-    <h1>Merge PDF</h1>
-    <p>Combine multiple PDF files into one document.</p>
+<section class="tool-page container">
+
+    <div class="tool-page-header">
+
+        <a href="{{ url_for('home') }}" class="back-link">
+            <img src="{{ url_for('static', filename='images/arrow-left.svg') }}" alt="">
+            All tools
+        </a>
+
+        <h1>Extract PDF Pages</h1>
+
+        <p>
+            Select specific pages and save them as a new PDF document.
+        </p>
+
+    </div>
+
+    <div class="extract-card">
+
+        <div class="upload-area" id="extract-upload-area">
+
+            <input 
+                type="file"
+                id="extract-file"
+                accept=".pdf,application/pdf"
+                hidden
+            >
+
+            <img src="{{ url_for('static', filename='images/file-pdf.svg') }}" alt="" class="upload-icon">
+            
+            <h3>Choose a PDF file</h3>
+
+            <p>Drag and drop your PDF here or browse files</p>
+
+        </div>
+
+        <div id="extract-file-info" hidden>
+            <p id="extract-file-name"></p>
+            <p id="extract-page-count"></p>
+        </div>
+
+        <div id="extract-options" hidden>
+
+            <h3>Select pages to extract</h3>
+
+            <label for="extract-pages">
+                Page numbers and ranges
+            </label>
+
+            <input 
+                type="text"
+                id="extract-pages"
+                placeholder="Example: 1, 3, 5-7"
+                autocomplete="off"
+            >
+
+            <p>
+                Separate individual pages with commas.
+                Use a hyphen for page ranges.
+            </p>
+
+            <button type="button" id="extract-button">
+                Extract Pages
+            </button>
+
+        </div>
+
+        <p id="extract-status" role="status"></p>
+
+    </div>
+
+</section>
 
 {% endblock %}

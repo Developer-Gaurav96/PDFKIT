@@ -749,3 +749,202 @@ if (
         }
     });
 }
+
+const extractInput = document.getElementById("extract-file");
+const extractUploadArea = document.getElementById("extract-upload-area");
+const extractFileInfo = document.getElementById("extract-file-info");
+const extractFileName = document.getElementById("extract-file-name");
+const extractPageCount = document.getElementById("extract-page-count");
+const extractOptions = document.getElementById("extract-options");
+const extractPages = document.getElementById("extract-pages");
+const extractButton = document.getElementById("extract-button");
+const extractStatus = document.getElementById("extract-status");
+
+if (
+    extractInput &&
+    extractUploadArea &&
+    extractFileInfo &&
+    extractFileName &&
+    extractPageCount &&
+    extractOptions &&
+    extractPages &&
+    extractButton &&
+    extractStatus
+) {
+    let selectedExtractFile = null;
+
+    async function checkExtractFile(file) {
+        if (!file) return;
+
+        extractInput.value = "";
+
+        selectedExtractFile = null;
+        extractFileInfo.hidden = true;
+        extractOptions.hidden = true;
+        extractPages.value = "";
+        extractStatus.textContent = "";
+
+        if (!file.name.toLowerCase().endsWith(".pdf")) {
+            extractStatus.textContent = "Please select a PDF file.";
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("file", file);
+
+        extractStatus.textContent = "Reading PDF...";
+
+        try {
+            const response = await fetch("/extract", {
+                method: "POST",
+                body: formData
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                extractStatus.textContent =
+                    result.error || "Unable to read this PDF.";
+                return;
+            }
+
+            selectedExtractFile = file;
+            extractFileName.textContent = result.filename;
+            extractPageCount.textContent = `${result.page_count} pages`;
+
+            extractFileInfo.hidden = false;
+            extractOptions.hidden = false;
+            extractStatus.textContent = "";
+        } catch (error) {
+            extractStatus.textContent =
+                "Unable to read this PDF. Please try again.";
+        } finally {
+            extractInput.value = "";
+        }
+
+    }
+
+    extractUploadArea.addEventListener("click", event => {
+        if (event.target !== extractInput) {
+            extractInput.click();
+        }
+    });
+
+    extractInput.addEventListener("change", () => {
+        checkExtractFile(extractInput.files[0]);
+    });
+
+
+    let extractDragCounter = 0;
+
+    extractUploadArea.addEventListener("dragenter", event => {
+        event.preventDefault();
+
+        if (!Array.from(event.dataTransfer.types).includes("Files")) return;
+
+        extractDragCounter++;
+        extractUploadArea.classList.add("drag-over");
+
+    });
+
+    extractUploadArea.addEventListener("dragover", event => {
+        event.preventDefault();
+
+        if (event.dataTransfer.types.includes("Files")) {
+            event.dataTransfer.dropEffect = "copy";
+        }
+
+    });
+
+
+    extractUploadArea.addEventListener("dragleave", event => {
+        event.preventDefault();
+
+        if (!Array.from(event.dataTransfer.types).includes("Files")) return;
+
+        extractDragCounter--;
+
+        if (extractDragCounter <= 0) {
+            extractDragCounter = 0;
+            extractUploadArea.classList.remove("drag-over");
+        }
+    });
+
+    extractUploadArea.addEventListener("drop", event => {
+        event.preventDefault();
+
+        extractDragCounter = 0;
+        extractUploadArea.classList.remove("drag-over");
+
+        const files = event.dataTransfer.files;
+
+        if (files.length > 1) {
+            extractStatus.textContent = "Please drop only one PDF file.";
+            return;
+        }
+
+        checkExtractFile(files[0]);
+    });
+
+    extractButton.addEventListener("click", async () => {
+        if (!selectedExtractFile) {
+            extractStatus.textContent = "Please select a PDF file.";
+            return;
+        }
+
+        const pages = extractPages.value.trim();
+
+        if (!pages) {
+            extractStatus.textContent = "Please enter the page to extract.";
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("file", selectedExtractFile);
+        formData.append("pages", pages);
+
+        extractButton.disabled = true;
+        extractButton.textContent = "Extracting...";
+        extractStatus.textContent = "Extracting your pages...";
+
+        try {
+            const response = await fetch("/extract/process", {
+                method: "POST",
+                body: formData
+            });
+
+            if (!response.ok) {
+                const result = await response.json();
+
+                extractStatus.textContent =
+                    result.error || "Unable to extract these pages.";
+                return;
+            }
+
+            const pdfBlob = await response.blob();
+            const downloadUrl = URL.createObjectURL(pdfBlob);
+            const downloadLink = document.createElement("a");
+
+            downloadLink.href = downloadUrl;
+            downloadLink.download =
+                selectedExtractFile.name.replace(/\.pdf$/i, "") +
+                "_extracted.pdf";
+
+            document.body.appendChild(downloadLink);
+            downloadLink.click();
+            downloadLink.remove();
+
+            setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+
+            extractStatus.textContent = "Pages extracted successfully";
+
+        } catch (error) {
+            extractStatus.textContent =
+                "Something went wrong. Please try again.";
+        } finally {
+            extractButton.disabled = false;
+            extractButton.textContent = "Extract Pages";
+        }
+    });
+}
+
