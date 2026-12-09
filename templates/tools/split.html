@@ -1,10 +1,100 @@
 {% extends "base.html" %}
 
-{% block title %}Merge PDF — PDFKIT{% endblock %}
+{% block title %}Split PDF — PDFKIT{% endblock %}
 
 {% block content %}
 
-    <h1>Merge PDF</h1>
-    <p>Combine multiple PDF files into one document.</p>
+<section class="tool-page container">
+
+    <div class="tool-page-header">
+        <a href="{{ url_for('home') }}" class="back-link">
+            <img src="{{ url_for('static', filename='images/arrow-left.svg') }}" alt="">
+            All tools
+        </a>
+
+        <h1>Split PDF</h1>
+
+        <p>
+            Split a PDF document into multiple files.
+            Separate every page or choose custom page ranges.
+        </p>
+
+    </div>
+
+    <div class="split-card">
+
+        <div class="upload-area">
+            <div class="upload-icon-box">
+                <img src="{{ url_for('static', filename='images/split.svg') }}" alt="" class="upload-icon">
+            </div>
+
+            <h2>Select a PDF file</h2>
+
+            <p>Choose one PDF document to get started.</p>
+
+            <label for="pdf-file" class="upload-button">
+                Choose PDF file
+            </label>
+
+            <input type="file" id="pdf-file" accept=".pdf,application/pdf" hidden>
+
+            <span class="upload-note">
+                PDF files only · Maximum 50 MB per request
+            </span>
+
+            <div class="file-info" id="split-file-info" hidden>
+                <img src="{{ url_for('static', filename='images/file-pdf.svg') }}" alt="">
+
+                <div>
+                    <strong id="split-file-name"></strong>
+                    <span id="split-page-count"></span>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="split-options" id="split-options" hidden>
+            <h2>Choose how to split</h2>
+
+            <label class="split-option">
+
+                <input type="radio" name="split-mode" value="all" checked>
+
+                <span class="split-option-content">
+                    <strong>Split every page</strong>
+                    <small>Create a separate pdf for each page.</small>
+                </span>
+
+            </label>
+
+            <label class="split-option">
+
+                <input type="radio" name="split-mode" value="ranges">
+
+                <span class="split-option-content">
+                    <strong>Split by page ranges</strong>
+                    <small>Choose which page ranges become separate PDFs.</small>
+                </span>
+
+            </label>
+
+            <div class="range-input-section" id="range-input-section" hidden>
+                <label for="page-ranges">Page ranges</label>
+
+                <input type="text" id="page-ranges" placeholder="Example: 1-3, 5-7">
+
+                <p>Each range will become a separate PDF.</p>
+
+            </div>
+
+        </div>
+
+        <button type="button" class="merge-button" id="split-button" disabled>
+            Split PDF
+        </button>
+
+    </div>
+
+</section>
 
 {% endblock %}

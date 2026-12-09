@@ -26,8 +26,9 @@
 
             <input type="file" id="rotate-file" accept=".pdf,application/pdf" hidden>
 
-            <img src="{{ url_for('static', filename='images/file-pdf.svg') }}" alt="" class="upload-icon">
-
+            <div class="upload-icon-box">
+                <img src="{{ url_for('static', filename='images/rotate.svg') }}" alt="" class="upload-icon">
+            </div>
             <h3>Choose a PDF file</h3>
 
             <p>Drag and drop your PDF here or browse files</p>

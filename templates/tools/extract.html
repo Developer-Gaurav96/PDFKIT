@@ -25,15 +25,12 @@
 
         <div class="upload-area" id="extract-upload-area">
 
-            <input 
-                type="file"
-                id="extract-file"
-                accept=".pdf,application/pdf"
-                hidden
-            >
+            <input type="file" id="extract-file" accept=".pdf,application/pdf" hidden>
 
-            <img src="{{ url_for('static', filename='images/file-pdf.svg') }}" alt="" class="upload-icon">
-            
+            <div class="upload-icon-box">
+                <img src="{{ url_for('static', filename='images/extract.svg') }}" alt="" class="upload-icon">
+            </div>
+
             <h3>Choose a PDF file</h3>
 
             <p>Drag and drop your PDF here or browse files</p>
@@ -53,12 +50,7 @@
                 Page numbers and ranges
             </label>
 
-            <input 
-                type="text"
-                id="extract-pages"
-                placeholder="Example: 1, 3, 5-7"
-                autocomplete="off"
-            >
+            <input type="text" id="extract-pages" placeholder="Example: 1, 3, 5-7" autocomplete="off">
 
             <p>
                 Separate individual pages with commas.

@@ -7,7 +7,10 @@
 <section class="tool-page container">
 
     <div class="tool-page-header">
-        <a href="{{ url_for('home') }}" class="back-link">← All tools</a>
+        <a href="{{ url_for('home') }}" class="back-link">
+            <img src="{{ url_for('static', filename='images/arrow-left.svg') }}" alt="">
+            All tools
+        </a>
 
         <h1>Merge PDF Files</h1>
 
@@ -20,8 +23,8 @@
     <div class="merge-card">
 
         <div class="upload-area">
-            <div class="upload-icon">
-                <img src="{{ url_for('static', filename='images/merge.svg') }}" alt="">
+            <div class="upload-icon-box">
+                <img src="{{ url_for('static', filename='images/merge.svg') }}" alt="" class="upload-icon">
             </div>
 
             <h2>Select PDF files</h2>
@@ -56,10 +59,6 @@
             </p>
 
         </div>
-
-        <p class="file-list-note">
-            Your PDFs will be merged in the order shown above.
-        </p>
 
         <button type="button" class="merge-button" id="merge-button" disabled>
             Merge PDFs
