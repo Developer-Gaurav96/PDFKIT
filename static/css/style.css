@@ -1443,3 +1443,9 @@ button:focus-visible {
     font-size: 13px;
     line-height: 1.5;
 }
+
+.brand-icon img {
+    width: 23px;
+    height: 23px;
+    display: block;
+}
