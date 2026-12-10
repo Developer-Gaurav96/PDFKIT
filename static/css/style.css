@@ -707,6 +707,9 @@ button:focus-visible {
     color: var(--text-secondary);
     font-size: 11px;
 }
+.file-section {
+    margin-top: 28px;
+}
 
 .file-list {
     margin-top: 18px;
