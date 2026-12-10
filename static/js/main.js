@@ -3,6 +3,97 @@ const themeIcon = document.getElementById("theme-icon");
 const savedTheme = localStorage.getItem("pdfkit-theme");
 const uploadArea = document.querySelector(".upload-area");
 
+
+// Browser storage for PDFKIT
+const databaseName = "pdfkit-storage";
+const databaseVersion = 1;
+
+function openDatabase() {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open(databaseName, databaseVersion);
+
+        request.onupgradeneeded = () => {
+            const database = request.result;
+
+            if (!database.objectStoreNames.contains("sessions")) {
+                database.createObjectStore("sessions", {
+                    keyPath: "tool"
+                });
+            }
+        };
+
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+}
+
+// Save a tool's files and settings
+async function saveToolSession(tool, files, settings = {}) {
+    const database = await openDatabase();
+
+    return new Promise((resolve, reject) => {
+        const transaction = database.transaction("sessions", "readwrite");
+
+        transaction.objectStore("sessions").put({
+            tool,
+            files: Array.from(files),
+            settings
+        });
+
+        transaction.oncomplete = () => {
+            database.close();
+            resolve();
+        };
+
+        transaction.onerror = () => {
+            database.close();
+            reject(transaction.error);
+        };
+    });
+}
+
+// Restore a tool's saved session
+async function loadToolSession(tool) {
+    const database = await openDatabase();
+
+    return new Promise((resolve, reject) => {
+        const transaction = database.transaction("sessions", "readonly");
+        const request = transaction.objectStore("sessions").get(tool);
+
+        request.onsuccess = () => {
+            database.close();
+            resolve(request.result || null);
+        };
+
+        request.onerror = () => {
+            database.close();
+            reject(request.error);
+        };
+    });
+}
+
+// Clear a tool's saved session
+async function clearToolSession(tool) {
+    const database = await openDatabase();
+
+    return new Promise((resolve, reject) => {
+        const transaction = database.transaction("sessions", "readwrite");
+
+        transaction.objectStore("sessions").delete(tool);
+
+        transaction.oncomplete = () => {
+            database.close();
+            resolve();
+        };
+
+        transaction.onerror = () => {
+            database.close();
+            reject(transaction.error);
+        };
+    });
+}
+
+
 const systemPrefersLight = window.matchMedia(
     "(prefers-color-scheme: light)"
 ).matches;
@@ -39,6 +130,34 @@ const fileCount = document.getElementById("file-count");
 
 if (pdfInput && fileList && mergeButton && fileSection && fileCount && uploadArea) {
     let selectedFiles = [];
+
+    async function saveMergeSession() {
+        try {
+            if (selectedFiles.length === 0) {
+                await clearToolSession("merge");
+                return;
+            }
+
+            await saveToolSession("merge", selectedFiles);
+        } catch (error) {
+            console.error("Unable to save merge session:", error);
+        }
+    }
+
+    async function restoreMergeSession() {
+        try {
+            const session = await loadToolSession("merge");
+
+            if (session) {
+                selectedFiles = session.files || [];
+            }
+
+            renderFiles();
+        } catch (error) {
+            console.error("Unable to restore merge session:", error);
+            renderFiles();
+        }
+    }
 
     function formatFileSize(bytes) {
 
@@ -102,8 +221,8 @@ if (pdfInput && fileList && mergeButton && fileSection && fileCount && uploadAre
                     [selectedFiles[index], selectedFiles[index - 1]];
 
                 renderFiles();
+                saveMergeSession();
             });
-
 
             // Move file down
             const moveDown = document.createElement("button");
@@ -124,6 +243,7 @@ if (pdfInput && fileList && mergeButton && fileSection && fileCount && uploadAre
                     [selectedFiles[index + 1], selectedFiles[index]];
 
                 renderFiles();
+                saveMergeSession();
             });
 
 
@@ -143,6 +263,7 @@ if (pdfInput && fileList && mergeButton && fileSection && fileCount && uploadAre
 
                 selectedFiles.splice(index, 1);
                 renderFiles();
+                saveMergeSession();
 
             });
 
@@ -184,6 +305,7 @@ if (pdfInput && fileList && mergeButton && fileSection && fileCount && uploadAre
         });
 
         renderFiles();
+        saveMergeSession();
     }
 
 
@@ -242,11 +364,9 @@ if (pdfInput && fileList && mergeButton && fileSection && fileCount && uploadAre
 
 
 
-    renderFiles();
-
     pdfInput.value = "";
 
-
+    restoreMergeSession();
 
     mergeButton.addEventListener("click", async () => {
 
@@ -314,6 +434,27 @@ if (
 ) {
     let selectedSplitFile = null;
 
+    async function saveSplitSession() {
+        try {
+            if (!selectedSplitFile) {
+                await clearToolSession("split");
+                return;
+            }
+
+            const selectedMode = document.querySelector(
+                'input[name="split-mode"]:checked'
+            );
+
+            await saveToolSession("split", [selectedSplitFile], {
+                mode: selectedMode ? selectedMode.value : "all",
+                ranges: pageRangesInput.value
+            });
+
+        } catch (error) {
+            console.error("Unable to save split session:", error);
+        }
+    }
+
     // Check the selected PDF
     async function checkSplitFile(file) {
         if (!file) return;
@@ -346,6 +487,8 @@ if (
             splitFileInfo.hidden = false;
             splitOptions.hidden = false;
             splitButton.disabled = false;
+
+            saveSplitSession();
 
         } catch (error) {
             alert("Unable to read this PDF. Please try again.");
@@ -420,8 +563,45 @@ if (
     splitModes.forEach(mode => {
         mode.addEventListener("change", () => {
             rangeInputSection.hidden = mode.value !== "ranges";
+            saveSplitSession();
         });
     });
+
+    pageRangesInput.addEventListener("input", () => {
+        saveSplitSession();
+    });
+
+    // Restore the saved Split session
+    async function restoreSplitSession() {
+        try {
+            const session = await loadToolSession("split");
+
+            if (!session || !session.files || session.files.length === 0) {
+                return;
+            }
+
+            const settings = session.settings || {};
+            const savedMode = settings.mode || "all";
+
+            const modeInput = document.querySelector(
+                `input[name="split-mode"][value="${savedMode}"]`
+            );
+
+            if (modeInput) {
+                modeInput.checked = true;
+            }
+
+            pageRangesInput.value = settings.ranges || "";
+            rangeInputSection.hidden = savedMode !== "ranges";
+
+            await checkSplitFile(session.files[0]);
+
+        } catch (error) {
+            console.error("Unable to restore split session:", error);
+        }
+    }
+
+    restoreSplitSession();
 
     // Split the PDF and download the ZIP
     splitButton.addEventListener("click", async () => {
@@ -507,6 +687,30 @@ if (
 ) {
     let selectedRotateFile = null;
 
+    // Save the Rotate session
+    async function saveRotateSession() {
+        try {
+            if (!selectedRotateFile) {
+                await clearToolSession("rotate");
+                return;
+            }
+
+            const rotations = {};
+
+            document.querySelectorAll(".rotate-page-select").forEach(select => {
+                rotations[select.dataset.page] = select.value;
+            });
+
+            await saveToolSession("rotate", [selectedRotateFile], {
+                allPages: rotateAllPages.value,
+                rotations
+            });
+
+        } catch (error) {
+            console.error("Unable to save rotate session:", error);
+        }
+    }
+
     // Create a rotation selector for each page
 
     function renderRotatePages(pageCount) {
@@ -524,6 +728,7 @@ if (
             const pageSelect = document.createElement("select");
             pageSelect.id = `rotate-page-${page}`;
             pageSelect.className = "rotate-page-select";
+            pageSelect.dataset.page = page;
 
             const options = [
                 { value: "0", label: "No rotation" },
@@ -542,6 +747,7 @@ if (
             pageItem.append(pageLabel, pageSelect);
             pageSelect.addEventListener("change", () => {
                 rotateAllPages.value = "custom";
+                saveRotateSession();
             });
             rotatePageList.appendChild(pageItem);
         }
@@ -554,7 +760,43 @@ if (
         pageSelects.forEach(pageSelect => {
             pageSelect.value = rotation;
         });
+
+        saveRotateSession();
     });
+
+    // Restore the saved Rotate session
+    async function restoreRotateSession() {
+        try {
+            const session = await loadToolSession("rotate");
+
+            if (!session || !session.files || session.files.length === 0) {
+                return;
+            }
+
+            const settings = session.settings || {};
+
+            await checkRotateFile(session.files[0]);
+
+            if (!selectedRotateFile) {
+                return;
+            }
+
+            rotateAllPages.value = settings.allPages || "0";
+
+            const rotations = settings.rotations || {};
+
+            document.querySelectorAll(".rotate-page-select").forEach(select => {
+                const page = select.dataset.page;
+                select.value = rotations[page] || "0";
+            });
+            await saveRotateSession();
+
+        } catch (error) {
+            console.error("Unable to restore rotate session:", error);
+        }
+    }
+
+
 
     async function checkRotateFile(file) {
         if (!file) return;
@@ -600,6 +842,8 @@ if (
             rotateOptions.hidden = false;
             rotateStatus.textContent = "";
 
+            saveRotateSession();
+
         } catch (error) {
             rotateStatus.textContent =
                 "Unable to read this PDF. Please try again.";
@@ -608,6 +852,8 @@ if (
             rotateInput.value = "";
         }
     }
+
+    restoreRotateSession();
 
 
     uploadArea.addEventListener("click", event => {
@@ -773,6 +1019,22 @@ if (
 ) {
     let selectedExtractFile = null;
 
+    async function saveExtractSession() {
+        try {
+            if (!selectedExtractFile) {
+                await clearToolSession("extract");
+                return;
+            }
+
+            await saveToolSession("extract", [selectedExtractFile], {
+                pages: extractPages.value
+            });
+
+        } catch (error) {
+            console.error("Unable to save extract session:", error);
+        }
+    }
+
     async function checkExtractFile(file) {
         if (!file) return;
 
@@ -815,6 +1077,9 @@ if (
             extractFileInfo.hidden = false;
             extractOptions.hidden = false;
             extractStatus.textContent = "";
+
+            saveExtractSession();
+
         } catch (error) {
             extractStatus.textContent =
                 "Unable to read this PDF. Please try again.";
@@ -823,6 +1088,37 @@ if (
         }
 
     }
+
+    async function restoreExtractSession() {
+        try {
+            const session = await loadToolSession("extract");
+
+            if (!session || !session.files || session.files.length === 0) {
+                return;
+            }
+
+            const settings = session.settings || {};
+
+            await checkExtractFile(session.files[0]);
+
+            if (!selectedExtractFile) {
+                return;
+            }
+
+            extractPages.value = settings.pages || "";
+
+            await saveExtractSession();
+
+        } catch (error) {
+            console.error("Unable to restore extract session:", error);
+        }
+    }
+
+    restoreExtractSession();
+
+    extractPages.addEventListener("input", () => {
+        saveExtractSession();
+    });
 
     extractUploadArea.addEventListener("click", event => {
         if (event.target !== extractInput) {
@@ -960,6 +1256,20 @@ if (imageInput && imageFileList && convertButton && imageStatus && uploadArea) {
 
     let selectedImages = [];
 
+    async function saveImageSession() {
+        try {
+            if (selectedImages.length === 0) {
+                await clearToolSession("image-to-pdf");
+                return;
+            }
+
+            await saveToolSession("image-to-pdf", selectedImages);
+
+        } catch (error) {
+            console.error("Unable to save image session:", error);
+        }
+    }
+
     function formatImageSize(bytes) {
         if (bytes < 1024 * 1024) {
             return (bytes / 1024).toFixed(1) + " KB";
@@ -1020,6 +1330,7 @@ if (imageInput && imageFileList && convertButton && imageStatus && uploadArea) {
                     [selectedImages[index], selectedImages[index - 1]];
 
                 renderImages();
+                saveImageSession();
             });
 
             // Move image down
@@ -1040,6 +1351,7 @@ if (imageInput && imageFileList && convertButton && imageStatus && uploadArea) {
                     [selectedImages[index + 1], selectedImages[index]];
 
                 renderImages();
+                saveImageSession();
             });
 
             // Remove image
@@ -1056,7 +1368,9 @@ if (imageInput && imageFileList && convertButton && imageStatus && uploadArea) {
 
             removeButton.addEventListener("click", () => {
                 selectedImages.splice(index, 1);
+
                 renderImages();
+                saveImageSession();
             });
 
             fileActions.append(moveUp, moveDown, removeButton);
@@ -1096,6 +1410,26 @@ if (imageInput && imageFileList && convertButton && imageStatus && uploadArea) {
             : "";
 
         renderImages();
+        saveImageSession();
+    }
+
+    // Restore saved images
+    async function restoreImageSession() {
+        try {
+            const session = await loadToolSession("image-to-pdf");
+
+            if (!session || !session.files || session.files.length === 0) {
+                renderImages();
+                return;
+            }
+
+            selectedImages = session.files;
+            renderImages();
+
+        } catch (error) {
+            console.error("Unable to restore image session:", error);
+            renderImages();
+        }
     }
 
     // File picker
@@ -1150,11 +1484,11 @@ if (imageInput && imageFileList && convertButton && imageStatus && uploadArea) {
         addImages(event.dataTransfer.files);
     });
 
-    renderImages();
-
+    restoreImageSession();
+    
     convertButton.addEventListener("click", async () => {
-        
-        if(selectedImages.length === 0){
+
+        if (selectedImages.length === 0) {
             imageStatus.textContent = "Please select at least one image.";
             return;
         }
@@ -1169,16 +1503,16 @@ if (imageInput && imageFileList && convertButton && imageStatus && uploadArea) {
         convertButton.textContent = "Converting...";
         imageStatus.textContent = "Converting your images...";
 
-        try{
+        try {
             const response = await fetch("/image-to-pdf/process", {
                 method: "POST",
                 body: formData
             });
 
-            if (!response.ok){
+            if (!response.ok) {
                 const result = await response.json();
 
-                imageStatus.textContent = 
+                imageStatus.textContent =
                     result.error || "Unable to convert these images.";
                 return;
             }
@@ -1201,7 +1535,7 @@ if (imageInput && imageFileList && convertButton && imageStatus && uploadArea) {
             imageStatus.textContent = "PDF created successfully.";
 
         } catch (error) {
-            imageStatus.textContent = 
+            imageStatus.textContent =
                 "Unable to convert images. Please try again.";
         } finally {
             convertButton.disabled = selectedImages.length === 0;
