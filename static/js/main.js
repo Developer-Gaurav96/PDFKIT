@@ -121,6 +121,78 @@ themeToggle.addEventListener("click", () => {
     localStorage.setItem("pdfkit-theme", newTheme);
 });
 
+// Responsive navigation
+
+const navbar = document.querySelector(".navbar");
+const brand = document.querySelector(".brand");
+const navLinks = document.querySelector(".nav-links");
+const menuToggle = document.getElementById("menu-toggle");
+const menuIcon = menuToggle?.querySelector("img");
+
+if (navbar && brand && navLinks && menuToggle && menuIcon) {
+
+    function updateNavigation() {
+        navbar.classList.remove("compact-nav");
+
+        const brandWidth = brand.getBoundingClientRect().width;
+        const linksWidth = navLinks.scrollWidth;
+        const themeWidth = themeToggle.getBoundingClientRect().width;
+
+        const gap = parseFloat(
+            getComputedStyle(navbar).columnGap
+        ) || 0;
+
+        const requiredWidth =
+            brandWidth + linksWidth + themeWidth + gap * 2;
+
+        const availableWidth = navbar.clientWidth;
+
+        const needsMenu = requiredWidth > availableWidth;
+
+        navbar.classList.toggle("compact-nav", needsMenu);
+
+        if (!needsMenu) {
+            closeNavigation();
+        }
+    }
+
+    function closeNavigation() {
+        navLinks.classList.remove("show");
+        menuToggle.setAttribute("aria-expanded", "false");
+        menuToggle.setAttribute("aria-label", "Open navigation menu");
+        menuIcon.src = "/static/images/menu.svg";
+    }
+
+    menuToggle.addEventListener("click", () => {
+        const isOpen = navLinks.classList.toggle("show");
+
+        menuToggle.setAttribute("aria-expanded", isOpen);
+        menuToggle.setAttribute(
+            "aria-label",
+            isOpen ? "Close navigation menu" : "Open navigation menu"
+        );
+
+        menuIcon.src = isOpen
+            ? "/static/images/cross.svg"
+            : "/static/images/menu.svg";
+    });
+
+    navLinks.querySelectorAll("a").forEach(link => {
+        link.addEventListener("click", closeNavigation);
+    });
+
+    const navbarObserver = new ResizeObserver(updateNavigation);
+
+    navbarObserver.observe(navbar);
+    navbarObserver.observe(brand);
+    navbarObserver.observe(navLinks);
+    navbarObserver.observe(themeToggle);
+
+    window.addEventListener("load", updateNavigation);
+
+    updateNavigation();
+}
+
 
 const pdfInput = document.getElementById("pdf-files");
 const fileList = document.getElementById("file-list");
@@ -1485,7 +1557,7 @@ if (imageInput && imageFileList && convertButton && imageStatus && uploadArea) {
     });
 
     restoreImageSession();
-    
+
     convertButton.addEventListener("click", async () => {
 
         if (selectedImages.length === 0) {
