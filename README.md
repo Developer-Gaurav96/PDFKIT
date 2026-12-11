@@ -38,7 +38,7 @@ Python was used as the application backend. HTML, CSS and JavaScript were then u
 
 ## Want to give it a go?
 
-Access the application online at: [link soon]
+Access the application online at: [Open PDFKIT](https://pdfkit-zq1v.onrender.com/)
 
 Alternatively, you can run the application locally by following the instructions below.
 
