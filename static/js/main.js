@@ -440,44 +440,166 @@ if (pdfInput && fileList && mergeButton && fileSection && fileCount && uploadAre
 
     restoreMergeSession();
 
+    // this code was written with the help of ai
+
     mergeButton.addEventListener("click", async () => {
 
-        const formData = new FormData();
+        if (selectedFiles.length < 2) {
+            alert("Please select at least two PDF files.");
+            return;
+        }
 
-        selectedFiles.forEach(file => {
-            formData.append("files", file);
-        });
+        const totalSize = selectedFiles.reduce(
+            (total, file) => total + file.size,
+            0
+        );
+
+        if (totalSize > 45 * 1024 * 1024) {
+            alert("The combined file size must not exceed 45 MB.");
+            return;
+        }
+
+        const originalButtonText = mergeButton.textContent;
+        mergeButton.disabled = true;
+        mergeButton.textContent = "Preparing upload...";
 
         try {
-            const response = await fetch("/merge", {
+            const prepareResponse = await fetch("/merge/uploads", {
                 method: "POST",
-                body: formData
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    files: selectedFiles.map(file => ({
+                        filename: file.name,
+                        size: file.size
+                    }))
+                })
             });
 
-            if (!response.ok) {
-                const result = await response.json();
-                alert(result.error || "Something went wrong.");
-                return;
+            const uploadSession = await prepareResponse.json();
+
+            if (!prepareResponse.ok) {
+                throw new Error(
+                    uploadSession.error || "Unable to prepare file uploads."
+                );
             }
 
-            const pdfBlob = await response.blob();
-            const downloadUrl = URL.createObjectURL(pdfBlob);
+            for (let index = 0; index < selectedFiles.length; index++) {
+
+                const file = selectedFiles[index];
+                const uploadInfo = uploadSession.files[index];
+
+                mergeButton.textContent =
+                    `Uploading ${index + 1} of ${selectedFiles.length}...`;
+
+                await new Promise((resolve, reject) => {
+
+                    const upload = new tus.Upload(file, {
+                        endpoint: uploadSession.tus_endpoint,
+
+                        headers: {
+                            "x-signature": uploadInfo.token
+                        },
+
+                        chunkSize: 6 * 1024 * 1024,
+                        retryDelays: [0, 3000, 5000, 10000, 20000],
+                        uploadDataDuringCreation: true,
+                        removeFingerprintOnSuccess: true,
+
+                        metadata: {
+                            bucketName: "pdfkit-temp",
+                            objectName: uploadInfo.path,
+                            contentType: "application/pdf",
+                            cacheControl: "3600"
+                        },
+
+                        onError(error) {
+                            reject(error);
+                        },
+
+                        onSuccess() {
+                            resolve();
+                        }
+                    });
+
+                    upload.start();
+                });
+            }
+
+
+            mergeButton.textContent = "Merging PDFs...";
+
+            const mergeResponse = await fetch("/merge/process", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    manifest: uploadSession.manifest
+                })
+            });
+
+            const mergeResult = await mergeResponse.json();
+
+            if (!mergeResponse.ok) {
+                throw new Error(
+                    mergeResult.error || "Unable to merge PDFs."
+                );
+            }
+
+
+            // Download the merged PDF
+            mergeButton.textContent = "Downloading PDF...";
+
+            const downloadResponse = await fetch(mergeResult.download_url);
+
+            if (!downloadResponse.ok) {
+                throw new Error("Unable to download the merged PDF.");
+            }
+
+            const pdfFile = await downloadResponse.blob();
+            const downloadUrl = URL.createObjectURL(pdfFile);
 
             const downloadLink = document.createElement("a");
+
             downloadLink.href = downloadUrl;
-            downloadLink.download = "merged.pdf";
+            downloadLink.download = mergeResult.filename || "merged.pdf";
+
+            document.body.appendChild(downloadLink);
             downloadLink.click();
             downloadLink.remove();
 
             setTimeout(() => {
                 URL.revokeObjectURL(downloadUrl);
-            }, 1000);
+            }, 60000);
+
+            // Delete the merged PDF from Supabase
+            const cleanupResponse = await fetch("/merge/cleanup", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    cleanup_token: mergeResult.cleanup_token
+                })
+            });
+
+            if (!cleanupResponse.ok) {
+                console.error("Unable to delete the merged PDF from storage.");
+            }
 
         } catch (error) {
-            alert("Unable to merge PDFs. Please try again.");
+            console.error("Merge error:", error);
+            alert(error.message || "Unable to merge PDFs. Please try again.");
+
+        } finally {
+            mergeButton.disabled = false;
+            mergeButton.textContent = originalButtonText;
         }
 
     });
+
 
 }
 
