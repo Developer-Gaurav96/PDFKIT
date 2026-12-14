@@ -4,9 +4,15 @@ const savedTheme = localStorage.getItem("pdfkit-theme");
 const uploadArea = document.querySelector(".upload-area");
 
 
-// Browser storage for PDFKIT
+// Browser storage for PDFKIT. Each tab gets its own saved workspace.
 const databaseName = "pdfkit-storage";
-const databaseVersion = 1;
+const databaseVersion = 2;
+
+let tabSessionId = sessionStorage.getItem("pdfkit-tab-session");
+if (!tabSessionId) {
+    tabSessionId = crypto.randomUUID();
+    sessionStorage.setItem("pdfkit-tab-session", tabSessionId);
+}
 
 function openDatabase() {
     return new Promise((resolve, reject) => {
@@ -15,11 +21,13 @@ function openDatabase() {
         request.onupgradeneeded = () => {
             const database = request.result;
 
-            if (!database.objectStoreNames.contains("sessions")) {
-                database.createObjectStore("sessions", {
-                    keyPath: "tool"
-                });
+            if (database.objectStoreNames.contains("sessions")) {
+                database.deleteObjectStore("sessions");
             }
+
+            database.createObjectStore("sessions", {
+                keyPath: "sessionKey"
+            });
         };
 
         request.onsuccess = () => resolve(request.result);
@@ -27,14 +35,18 @@ function openDatabase() {
     });
 }
 
-// Save a tool's files and settings
+function getSessionKey(tool) {
+    return `${tabSessionId}:${tool}`;
+}
+
 async function saveToolSession(tool, files, settings = {}) {
     const database = await openDatabase();
+    const sessionKey = getSessionKey(tool);
 
     return new Promise((resolve, reject) => {
         const transaction = database.transaction("sessions", "readwrite");
-
         transaction.objectStore("sessions").put({
+            sessionKey,
             tool,
             files: Array.from(files),
             settings
@@ -44,7 +56,6 @@ async function saveToolSession(tool, files, settings = {}) {
             database.close();
             resolve();
         };
-
         transaction.onerror = () => {
             database.close();
             reject(transaction.error);
@@ -52,19 +63,18 @@ async function saveToolSession(tool, files, settings = {}) {
     });
 }
 
-// Restore a tool's saved session
 async function loadToolSession(tool) {
     const database = await openDatabase();
+    const sessionKey = getSessionKey(tool);
 
     return new Promise((resolve, reject) => {
         const transaction = database.transaction("sessions", "readonly");
-        const request = transaction.objectStore("sessions").get(tool);
+        const request = transaction.objectStore("sessions").get(sessionKey);
 
         request.onsuccess = () => {
             database.close();
             resolve(request.result || null);
         };
-
         request.onerror = () => {
             database.close();
             reject(request.error);
@@ -72,20 +82,18 @@ async function loadToolSession(tool) {
     });
 }
 
-// Clear a tool's saved session
 async function clearToolSession(tool) {
     const database = await openDatabase();
+    const sessionKey = getSessionKey(tool);
 
     return new Promise((resolve, reject) => {
         const transaction = database.transaction("sessions", "readwrite");
-
-        transaction.objectStore("sessions").delete(tool);
+        transaction.objectStore("sessions").delete(sessionKey);
 
         transaction.oncomplete = () => {
             database.close();
             resolve();
         };
-
         transaction.onerror = () => {
             database.close();
             reject(transaction.error);
@@ -93,6 +101,165 @@ async function clearToolSession(tool) {
     });
 }
 
+// Show real upload progress for every tool request.
+function getProgressElements() {
+    let progress = document.getElementById("pdfkit-upload-progress");
+
+    if (!progress) {
+        const card = document.querySelector(
+            ".merge-card, .split-card, .rotate-card, .extract-card, .image-to-pdf-card"
+        );
+        if (!card) return null;
+
+        progress = document.createElement("div");
+        progress.id = "pdfkit-upload-progress";
+        progress.className = "upload-progress";
+        progress.setAttribute("role", "status");
+        progress.setAttribute("aria-live", "polite");
+        progress.hidden = true;
+        progress.innerHTML = `
+            <div class="upload-progress-heading">
+                <span id="upload-progress-message">Uploading...</span>
+                <span id="upload-progress-percent">0%</span>
+            </div>
+            <div class="upload-progress-track" role="progressbar" aria-label="File transfer progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div id="upload-progress-fill" class="upload-progress-fill"></div>
+            </div>
+            <p id="upload-progress-details">0 MB uploaded</p>
+        `;
+        card.insertBefore(progress, card.firstChild);
+    }
+
+    return {
+        box: progress,
+        message: progress.querySelector("#upload-progress-message"),
+        percent: progress.querySelector("#upload-progress-percent"),
+        fill: progress.querySelector("#upload-progress-fill"),
+        details: progress.querySelector("#upload-progress-details")
+    };
+}
+
+function updateUploadProgress(state, percent, message, details = "") {
+    const elements = getProgressElements();
+    if (!elements) return;
+
+    elements.box.hidden = false;
+    elements.message.textContent = message;
+    elements.percent.textContent = `${percent}%`;
+    elements.fill.style.width = `${percent}%`;
+    elements.fill.parentElement.setAttribute("aria-valuenow", percent);
+    elements.details.textContent = details;
+    elements.box.classList.toggle("is-processing", state === "processing");
+}
+
+function uploadRequest(url, formData) {
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", url);
+        xhr.responseType = "blob";
+        xhr.timeout = 10 * 60 * 1000;
+
+        updateUploadProgress("uploading", 0, "Starting upload...", "Preparing your files");
+
+        xhr.upload.addEventListener("progress", event => {
+            if (!event.lengthComputable) return;
+
+            const percent = Math.round((event.loaded / event.total) * 100);
+            const uploaded = (event.loaded / (1024 * 1024)).toFixed(1);
+            const total = (event.total / (1024 * 1024)).toFixed(1);
+
+            updateUploadProgress(
+                "uploading",
+                percent,
+                percent === 100 ? "Upload sent" : "Uploading...",
+                `${uploaded} MB of ${total} MB sent`
+            );
+
+            if (percent === 100) {
+                updateUploadProgress("processing", 100, "Processing your file...", "Upload complete. Please wait.");
+            }
+        });
+
+        xhr.addEventListener("progress", event => {
+            const isFileResult = url === "/merge" ||
+                url.endsWith("/process");
+
+            if (!isFileResult || !event.lengthComputable) return;
+
+            const percent = Math.round((event.loaded / event.total) * 100);
+            const received = (event.loaded / (1024 * 1024)).toFixed(1);
+            const total = (event.total / (1024 * 1024)).toFixed(1);
+
+            updateUploadProgress(
+                "downloading",
+                percent,
+                "Downloading result...",
+                `${received} MB of ${total} MB received`
+            );
+        });
+
+        xhr.addEventListener("load", () => {
+            const response = {
+                ok: xhr.status >= 200 && xhr.status < 300,
+                status: xhr.status,
+                json: async () => {
+                    const text = await xhr.response.text();
+                    return text ? JSON.parse(text) : {};
+                },
+                blob: async () => xhr.response
+            };
+
+            if (response.ok) {
+                updateUploadProgress("done", 100, "Finished", "Your file is ready.");
+            } else {
+                updateUploadProgress("error", 100, "Request failed", "Please check the error message and try again.");
+            }
+            resolve(response);
+        });
+
+        xhr.addEventListener("error", () => {
+            updateUploadProgress("error", 0, "Upload failed", "Check your connection and try again.");
+            reject(new Error("Network error"));
+        });
+
+        xhr.addEventListener("timeout", () => {
+            updateUploadProgress("error", 0, "Request timed out", "Please try again.");
+            reject(new Error("Request timed out"));
+        });
+
+        xhr.addEventListener("abort", () => {
+            updateUploadProgress("error", 0, "Upload cancelled", "Please try again.");
+            reject(new Error("Upload cancelled"));
+        });
+
+        xhr.send(formData);
+    });
+}
+
+function addSingleFileRemoveButton(container, onRemove) {
+    let button = container.querySelector(".single-file-remove");
+    if (!button) {
+        button = document.createElement("button");
+        button.type = "button";
+        button.className = "file-action-button remove-file-button single-file-remove";
+        button.textContent = "Remove";
+        container.appendChild(button);
+    }
+
+    button.onclick = onRemove;
+}
+
+async function removeTemporaryUpload(uploadId) {
+    if (!uploadId) return;
+    const formData = new FormData();
+    formData.append("upload_id", uploadId);
+
+    try {
+        await fetch("/upload/remove", { method: "POST", body: formData });
+    } catch (error) {
+        console.error("Unable to remove temporary upload:", error);
+    }
+}
 
 const systemPrefersLight = window.matchMedia(
     "(prefers-color-scheme: light)"
@@ -448,11 +615,11 @@ if (pdfInput && fileList && mergeButton && fileSection && fileCount && uploadAre
             formData.append("files", file);
         });
 
+        mergeButton.disabled = true;
+        mergeButton.textContent = "Merging...";
+
         try {
-            const response = await fetch("/merge", {
-                method: "POST",
-                body: formData
-            });
+            const response = await uploadRequest("/merge", formData);
 
             if (!response.ok) {
                 const result = await response.json();
@@ -475,6 +642,9 @@ if (pdfInput && fileList && mergeButton && fileSection && fileCount && uploadAre
 
         } catch (error) {
             alert("Unable to merge PDFs. Please try again.");
+        } finally {
+            mergeButton.disabled = selectedFiles.length < 2;
+            mergeButton.textContent = "Merge PDFs";
         }
 
     });
@@ -505,6 +675,7 @@ if (
     uploadArea
 ) {
     let selectedSplitFile = null;
+    let splitUploadId = null;
 
     async function saveSplitSession() {
         try {
@@ -531,7 +702,10 @@ if (
     async function checkSplitFile(file) {
         if (!file) return;
 
+        await removeTemporaryUpload(splitUploadId);
+        splitUploadId = null;
         selectedSplitFile = null;
+        await clearToolSession("split");
         splitFileInfo.hidden = true;
         splitOptions.hidden = true;
         splitButton.disabled = true;
@@ -540,10 +714,7 @@ if (
         formData.append("file", file);
 
         try {
-            const response = await fetch("/split", {
-                method: "POST",
-                body: formData
-            });
+            const response = await uploadRequest("/split", formData);
 
             const result = await response.json();
 
@@ -553,11 +724,21 @@ if (
             }
 
             selectedSplitFile = file;
+            splitUploadId = result.upload_id;
             splitFileName.textContent = result.filename;
             splitPageCount.textContent = `${result.page_count} pages`;
 
             splitFileInfo.hidden = false;
             splitOptions.hidden = false;
+            addSingleFileRemoveButton(splitFileInfo, async () => {
+                await removeTemporaryUpload(splitUploadId);
+                splitUploadId = null;
+                selectedSplitFile = null;
+                splitFileInfo.hidden = true;
+                splitOptions.hidden = true;
+                splitButton.disabled = true;
+                await clearToolSession("split");
+            });
             splitButton.disabled = false;
 
             saveSplitSession();
@@ -690,7 +871,7 @@ if (
 
         const formData = new FormData();
 
-        formData.append("file", selectedSplitFile);
+        formData.append("upload_id", splitUploadId);
         formData.append("mode", selectedMode.value);
         formData.append("ranges", pageRangesInput.value);
 
@@ -698,10 +879,7 @@ if (
         splitButton.textContent = "Splitting...";
 
         try {
-            const response = await fetch("/split/process", {
-                method: "POST",
-                body: formData
-            });
+            const response = await uploadRequest("/split/process", formData);
 
             if (!response.ok) {
                 const result = await response.json();
@@ -726,7 +904,7 @@ if (
             alert("Unable to split this PDF. Please try again.");
 
         } finally {
-            splitButton.disabled = false;
+            splitButton.disabled = !selectedSplitFile;
             splitButton.textContent = "Split PDF";
         }
     });
@@ -758,6 +936,7 @@ if (
     uploadArea
 ) {
     let selectedRotateFile = null;
+    let rotateUploadId = null;
 
     // Save the Rotate session
     async function saveRotateSession() {
@@ -873,7 +1052,10 @@ if (
     async function checkRotateFile(file) {
         if (!file) return;
 
+        await removeTemporaryUpload(rotateUploadId);
+        rotateUploadId = null;
         selectedRotateFile = null;
+        await clearToolSession("rotate");
         rotateFileInfo.hidden = true;
         rotateOptions.hidden = true;
         rotateStatus.textContent = "";
@@ -890,10 +1072,7 @@ if (
         rotateStatus.textContent = "Reading PDF...";
 
         try {
-            const response = await fetch("/rotate", {
-                method: "POST",
-                body: formData
-            });
+            const response = await uploadRequest("/rotate", formData);
 
             const result = await response.json();
 
@@ -904,6 +1083,7 @@ if (
             }
 
             selectedRotateFile = file;
+            rotateUploadId = result.upload_id;
 
             rotateFileName.textContent = result.filename;
             renderRotatePages(result.page_count);
@@ -912,6 +1092,15 @@ if (
 
             rotateFileInfo.hidden = false;
             rotateOptions.hidden = false;
+            addSingleFileRemoveButton(rotateFileInfo, async () => {
+                await removeTemporaryUpload(rotateUploadId);
+                rotateUploadId = null;
+                selectedRotateFile = null;
+                rotateFileInfo.hidden = true;
+                rotateOptions.hidden = true;
+                rotateButton.disabled = true;
+                await clearToolSession("rotate");
+            });
             rotateStatus.textContent = "";
 
             saveRotateSession();
@@ -1019,7 +1208,7 @@ if (
 
         const formData = new FormData();
 
-        formData.append("file", selectedRotateFile);
+        formData.append("upload_id", rotateUploadId);
         formData.append("rotations", JSON.stringify(rotations));
 
         rotateButton.disabled = true;
@@ -1027,10 +1216,7 @@ if (
         rotateStatus.textContent = "Rotating your PDF...";
 
         try {
-            const response = await fetch("/rotate/process", {
-                method: "POST",
-                body: formData
-            });
+            const response = await uploadRequest("/rotate/process", formData);
 
             if (!response.ok) {
                 const result = await response.json();
@@ -1062,7 +1248,7 @@ if (
             rotateStatus.textContent =
                 "Something went wrong. Please try again.";
         } finally {
-            rotateButton.disabled = false;
+            rotateButton.disabled = !selectedRotateFile;
             rotateButton.textContent = "Rotate PDF";
         }
     });
@@ -1090,6 +1276,7 @@ if (
     extractStatus
 ) {
     let selectedExtractFile = null;
+    let extractUploadId = null;
 
     async function saveExtractSession() {
         try {
@@ -1112,7 +1299,10 @@ if (
 
         extractInput.value = "";
 
+        await removeTemporaryUpload(extractUploadId);
+        extractUploadId = null;
         selectedExtractFile = null;
+        await clearToolSession("extract");
         extractFileInfo.hidden = true;
         extractOptions.hidden = true;
         extractPages.value = "";
@@ -1129,10 +1319,7 @@ if (
         extractStatus.textContent = "Reading PDF...";
 
         try {
-            const response = await fetch("/extract", {
-                method: "POST",
-                body: formData
-            });
+            const response = await uploadRequest("/extract", formData);
 
             const result = await response.json();
 
@@ -1143,11 +1330,21 @@ if (
             }
 
             selectedExtractFile = file;
+            extractUploadId = result.upload_id;
             extractFileName.textContent = result.filename;
             extractPageCount.textContent = `${result.page_count} pages`;
 
             extractFileInfo.hidden = false;
             extractOptions.hidden = false;
+            addSingleFileRemoveButton(extractFileInfo, async () => {
+                await removeTemporaryUpload(extractUploadId);
+                extractUploadId = null;
+                selectedExtractFile = null;
+                extractFileInfo.hidden = true;
+                extractOptions.hidden = true;
+                extractButton.disabled = true;
+                await clearToolSession("extract");
+            });
             extractStatus.textContent = "";
 
             saveExtractSession();
@@ -1268,7 +1465,7 @@ if (
         }
 
         const formData = new FormData();
-        formData.append("file", selectedExtractFile);
+        formData.append("upload_id", extractUploadId);
         formData.append("pages", pages);
 
         extractButton.disabled = true;
@@ -1276,10 +1473,7 @@ if (
         extractStatus.textContent = "Extracting your pages...";
 
         try {
-            const response = await fetch("/extract/process", {
-                method: "POST",
-                body: formData
-            });
+            const response = await uploadRequest("/extract/process", formData);
 
             if (!response.ok) {
                 const result = await response.json();
@@ -1310,7 +1504,7 @@ if (
             extractStatus.textContent =
                 "Something went wrong. Please try again.";
         } finally {
-            extractButton.disabled = false;
+            extractButton.disabled = !selectedExtractFile;
             extractButton.textContent = "Extract Pages";
         }
     });
@@ -1576,10 +1770,7 @@ if (imageInput && imageFileList && convertButton && imageStatus && uploadArea) {
         imageStatus.textContent = "Converting your images...";
 
         try {
-            const response = await fetch("/image-to-pdf/process", {
-                method: "POST",
-                body: formData
-            });
+            const response = await uploadRequest("/image-to-pdf/process", formData);
 
             if (!response.ok) {
                 const result = await response.json();

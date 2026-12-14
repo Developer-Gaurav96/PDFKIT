@@ -1449,3 +1449,59 @@ button:focus-visible {
     height: 23px;
     display: block;
 }
+
+/* Upload progress */
+.upload-progress {
+    margin: 0 0 22px;
+    padding: 14px 16px;
+    border: 1px solid var(--border-primary);
+    border-radius: 10px;
+    background: var(--bg-subtle);
+}
+
+.upload-progress[hidden] {
+    display: none;
+}
+
+.upload-progress-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.upload-progress-track {
+    height: 7px;
+    margin-top: 11px;
+    overflow: hidden;
+    border-radius: 20px;
+    background: var(--border-primary);
+}
+
+.upload-progress-fill {
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+    transition: width 0.12s ease;
+}
+
+.upload-progress-details {
+    margin: 8px 0 0;
+    color: var(--text-secondary);
+    font-size: 11px;
+}
+
+.upload-progress.is-processing .upload-progress-fill {
+    background: var(--accent);
+    opacity: 0.75;
+}
+
+.single-file-remove {
+    width: auto;
+    padding: 0 10px;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
